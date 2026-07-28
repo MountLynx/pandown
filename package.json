@@ -6,9 +6,9 @@
     "build": "pnpm --filter @pandown/desktop build",
     "test": "pnpm -r --filter './packages/*' test",
     "typecheck": "pnpm -r --filter './packages/*' typecheck",
-    "tauri": "pnpm --filter @pandown/desktop exec tauri",
-    "tauri:dev": "pnpm --filter @pandown/desktop exec tauri dev",
-    "tauri:build": "pnpm --filter @pandown/desktop exec tauri build"
+    "tauri": "pnpm exec tauri",
+    "tauri:dev": "pnpm exec tauri dev",
+    "tauri:build": "pnpm exec tauri build"
   },
   "engines": {
     "node": ">=20"

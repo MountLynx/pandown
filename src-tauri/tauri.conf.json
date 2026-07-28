@@ -22,9 +22,5 @@
     "security": {
       "csp": null
     }
-  },
-  "plugins": {
-    "dialog": {},
-    "store": {}
   }
 }
