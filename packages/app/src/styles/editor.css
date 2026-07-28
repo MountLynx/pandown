@@ -27,9 +27,9 @@
   --accent-foreground: #FFFFFF;
 
   /* Sizing */
-  --titlebar-height: 44px;
-  --menubar-height: 36px;
-  --statusbar-height: 28px;
+  --titlebar-height: 36px;
+  --menubar-height: 30px;
+  --statusbar-height: 24px;
   --sidebar-width: 240px;
   --editor-max-width: 780px;
 
@@ -87,7 +87,7 @@ html, body {
 }
 
 .pandown-titlebar-logo {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 620;
   color: var(--text-primary);
   letter-spacing: 0.02em;
@@ -110,8 +110,8 @@ html, body {
 }
 
 .pandown-window-btn {
-  width: 36px;
-  height: 28px;
+  width: 30px;
+  height: 24px;
   border: none;
   background: transparent;
   color: var(--text-primary);
@@ -153,8 +153,8 @@ html, body {
 }
 
 .pandown-menubar-btn {
-  height: 28px;
-  padding: 0 10px;
+  height: 24px;
+  padding: 0 8px;
   border: none;
   background: transparent;
   color: var(--text-primary);
