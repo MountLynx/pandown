@@ -112,8 +112,9 @@ html, body {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 0;
-  padding-right: 8px;
+  padding-right: 4px;
 }
 
 .pandown-titlebar-icon-wrap {

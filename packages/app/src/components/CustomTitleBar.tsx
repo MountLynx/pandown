@@ -103,25 +103,9 @@ export function CustomTitleBar({ groups, filename, onOpenSettings }: CustomTitle
 
   return (
     <div className="pandown-titlebar" ref={menuRef}>
-      {/* Left: window controls */}
+      {/* Left: icon + menu tabs */}
       <div className="pandown-titlebar-left">
-        <div className="pandown-titlebar-winctrl">
-          <button className="pandown-window-btn" onClick={handleMinimize} aria-label="Minimize">─</button>
-          <button className="pandown-window-btn" onClick={handleToggleMaximize} aria-label={isMaximized ? "Restore" : "Maximize"}>
-            {isMaximized ? "❐" : "□"}
-          </button>
-          <button className="pandown-window-btn close" onClick={handleClose} aria-label="Close">✕</button>
-        </div>
-      </div>
-
-      {/* Center: filename */}
-      <div className="pandown-titlebar-center" data-tauri-drag-region>
-        <span className="pandown-titlebar-filename">{filename || "Pandown"}</span>
-      </div>
-
-      {/* Right: icon + menu tabs */}
-      <div className="pandown-titlebar-right">
-        <div className="pandown-titlebar-icon-wrap" data-tauri-drag-region>
+        <div className="pandown-titlebar-icon-wrap">
           <img src="/icon.ico" className="pandown-titlebar-icon" alt="" draggable={false} width="20" height="20" />
         </div>
         <nav className="pandown-titlebar-menus">
@@ -158,6 +142,22 @@ export function CustomTitleBar({ groups, filename, onOpenSettings }: CustomTitle
             </div>
           ))}
         </nav>
+      </div>
+
+      {/* Center: filename */}
+      <div className="pandown-titlebar-center" data-tauri-drag-region>
+        <span className="pandown-titlebar-filename">{filename || "Pandown"}</span>
+      </div>
+
+      {/* Right: window controls */}
+      <div className="pandown-titlebar-right">
+        <div className="pandown-titlebar-winctrl">
+          <button className="pandown-window-btn" onClick={handleMinimize} aria-label="Minimize">─</button>
+          <button className="pandown-window-btn" onClick={handleToggleMaximize} aria-label={isMaximized ? "Restore" : "Maximize"}>
+            {isMaximized ? "❐" : "□"}
+          </button>
+          <button className="pandown-window-btn close" onClick={handleClose} aria-label="Close">✕</button>
+        </div>
       </div>
     </div>
   );
