@@ -76,6 +76,19 @@ export const superscriptRenderer: Renderer = {
   },
 };
 
+export const linkRenderer: Renderer = {
+  nodeType: "Link",
+  scope: "inline",
+  decorate(node) {
+    return [
+      Decoration.mark({ class: "cm-pandown-link" }).range(
+        node.from,
+        node.to,
+      ),
+    ];
+  },
+};
+
 export const subscriptRenderer: Renderer = {
   nodeType: "Subscript",
   scope: "inline",

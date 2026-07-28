@@ -6,7 +6,7 @@ import {
   ViewPlugin,
   type ViewUpdate,
 } from "@codemirror/view";
-import { type RangeSet, StateField, StateEffect, RangeSetBuilder, type Range } from "@codemirror/state";
+import { RangeSetBuilder, type Range } from "@codemirror/state";
 import { getAllRenderers, type Renderer } from "../renderers.ts";
 
 export interface WysiwygConfig {
