@@ -50,4 +50,4 @@ export { pandownHighlightStyle } from "./highlight.ts";
 export { formattingPlugin } from "./commands/index.ts";
 
 // Main editor factory
-export { pandownEditor, type PandownEditorConfig } from "./editor.ts";
+export { pandownEditor, setWysiwygEnabled, type PandownEditorConfig } from "./editor.ts";

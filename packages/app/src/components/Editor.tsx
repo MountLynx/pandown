@@ -1,7 +1,7 @@
 import { useRef, useEffect, useState, useCallback } from "react";
 import { EditorView } from "@codemirror/view";
 import { EditorState } from "@codemirror/state";
-import { pandownEditor } from "@pandown/editor";
+import { pandownEditor, setWysiwygEnabled } from "@pandown/editor";
 import {
   pandownEditorReactBridge,
   usePandownEditor,
@@ -86,10 +86,14 @@ export function Editor({ initialDoc = "" }: EditorProps) {
     setHeadings(items);
   }, []);
 
-  // Toggle mode
+  // Toggle mode — also reconfigure WYSIWYG collapse on the existing view
   const toggleMode = useCallback(() => {
-    setMode((m) => (m === "wysiwyg" ? "split" : "wysiwyg"));
-  }, []);
+    setMode((prev) => {
+      const next = prev === "wysiwyg" ? "split" : "wysiwyg";
+      if (view) setWysiwygEnabled(view, next === "wysiwyg");
+      return next;
+    });
+  }, [view]);
 
   // Create WYSIWYG editor
   useEffect(() => {

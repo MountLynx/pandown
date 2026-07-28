@@ -1,6 +1,7 @@
 import { markdown } from "@codemirror/lang-markdown";
 import { codeFolding } from "@codemirror/language";
-import { type Extension } from "@codemirror/state";
+import { Compartment, type Extension } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
 import { GFM } from "@lezer/markdown";
 import { pandownExtensions } from "@pandown/grammar";
 import { type PandownPlugin, pandownPlugins } from "./plugin.ts";
@@ -59,6 +60,9 @@ function registerBuiltinRenderers(): void {
 // Register built-in renderers once at module load, not per-view
 registerBuiltinRenderers();
 
+// Compartment to toggle WYSIWYG inline collapse at runtime
+const wysiwygCompartment = new Compartment();
+
 /**
  * Create the full Pandown editor extension set.
  *
@@ -90,7 +94,22 @@ export function pandownEditor(config: PandownEditorConfig = {}): Extension {
     pandownTheme,
     codeFolding(),
     pandownPlugins([formattingPlugin, ...plugins]),
-    wysiwygExtension(wysiwygConfig),
+    wysiwygCompartment.of(wysiwygExtension(wysiwygConfig)),
     citations ? citationDecorationExtension : [],
   ];
+}
+
+/**
+ * Toggle WYSIWYG inline collapse on an existing EditorView.
+ * When disabled, the editor shows full Markdown syntax (source mode).
+ * Enabled = Typora-style inline marker collapse.
+ */
+export function setWysiwygEnabled(view: EditorView, enabled: boolean): void {
+  view.dispatch({
+    effects: wysiwygCompartment.reconfigure(
+      enabled
+        ? wysiwygExtension({ enableInlineCollapse: true })
+        : wysiwygExtension({ enableInlineCollapse: false }),
+    ),
+  });
 }
