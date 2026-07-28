@@ -8,27 +8,72 @@ import {
 } from "@pandown/editor-react";
 import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { Toolbar } from "./Toolbar.tsx";
 import { StatusBar } from "./StatusBar.tsx";
-import { Outline } from "./Outline.tsx";
 import { PreviewPane } from "./PreviewPane.tsx";
 import { ExportDialog } from "./ExportDialog.tsx";
 
-interface EditorProps {
-  initialDoc?: string;
+export interface EditorHandle {
+  openFile: () => Promise<void>;
+  saveFile: () => Promise<void>;
+  exportDoc: () => void;
+  jumpTo: (pos: number) => void;
+  getHeadings: () => { level: number; text: string; from: number }[];
+  reloadDoc: (doc: string) => void;
 }
 
-export function Editor({ initialDoc = "" }: EditorProps) {
+interface EditorProps {
+  initialDoc?: string;
+  onHeadingsChange?: (headings: { level: number; text: string; from: number }[]) => void;
+  editorRef?: React.RefObject<EditorHandle | null>;
+}
+
+export function Editor({ initialDoc = "", onHeadingsChange, editorRef }: EditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<EditorView | null>(null);
   const [mode, setMode] = useState<"wysiwyg" | "split">("wysiwyg");
-  const [outlineVisible, setOutlineVisible] = useState(true);
-  const [headings, setHeadings] = useState<
-    { level: number; text: string; from: number }[]
-  >([]);
-
   const [filePath, setFilePath] = useState<string | null>(null);
   const [showExport, setShowExport] = useState(false);
+
+  const editorState = usePandownEditor(view);
+  const activeState = editorState;
+
+  const extractHeadingsFromView = useCallback((v: EditorView) => {
+    const items: { level: number; text: string; from: number }[] = [];
+    const doc = v.state.doc;
+    for (let i = 1; i <= doc.lines; i++) {
+      const line = doc.line(i);
+      const match = line.text.match(/^(#{1,6})\s+(.+)/);
+      if (match) {
+        items.push({ level: match[1].length, text: match[2], from: line.from });
+      }
+    }
+    onHeadingsChange?.(items);
+    return items;
+  }, [onHeadingsChange]);
+
+  // Expose public methods via ref
+  useEffect(() => {
+    if (editorRef && view) {
+      (editorRef as React.MutableRefObject<EditorHandle | null>).current = {
+        openFile: handleOpen,
+        saveFile: handleSave,
+        exportDoc: () => setShowExport(true),
+        jumpTo: (pos: number) => {
+          view.dispatch({
+            selection: { anchor: pos, head: pos },
+            effects: EditorView.scrollIntoView(pos, { y: "center" }),
+          });
+          view.focus();
+        },
+        getHeadings: () => extractHeadingsFromView(view),
+        reloadDoc: (doc: string) => {
+          view.dispatch({
+            changes: { from: 0, to: view.state.doc.length, insert: doc },
+          });
+        },
+      };
+    }
+  }, [view, filePath]);
 
   const handleOpen = useCallback(async () => {
     try {
@@ -65,28 +110,6 @@ export function Editor({ initialDoc = "" }: EditorProps) {
     }
   }, [view, filePath]);
 
-  const editorState = usePandownEditor(view);
-  const activeState = editorState;
-
-  // Heading extraction
-  const extractHeadingsFromView = useCallback((v: EditorView) => {
-    const items: { level: number; text: string; from: number }[] = [];
-    const doc = v.state.doc;
-    for (let i = 1; i <= doc.lines; i++) {
-      const line = doc.line(i);
-      const match = line.text.match(/^(#{1,6})\s+(.+)/);
-      if (match) {
-        items.push({
-          level: match[1].length,
-          text: match[2],
-          from: line.from,
-        });
-      }
-    }
-    setHeadings(items);
-  }, []);
-
-  // Toggle mode — also reconfigure WYSIWYG collapse on the existing view
   const toggleMode = useCallback(() => {
     setMode((prev) => {
       const next = prev === "wysiwyg" ? "split" : "wysiwyg";
@@ -95,7 +118,7 @@ export function Editor({ initialDoc = "" }: EditorProps) {
     });
   }, [view]);
 
-  // Create WYSIWYG editor
+  // Create editor
   useEffect(() => {
     if (!containerRef.current) return;
     const v = new EditorView({
@@ -119,87 +142,14 @@ export function Editor({ initialDoc = "" }: EditorProps) {
   }, [extractHeadingsFromView]);
 
   return (
-    <div className="pandown-app">
-      <Toolbar actions={activeState.toolbarActions}>
-        <button
-          onClick={handleOpen}
-          title="Open file"
-          style={{
-            border: "1px solid transparent",
-            background: "transparent",
-            borderRadius: "4px",
-            padding: "4px 8px",
-            cursor: "pointer",
-            fontSize: "13px",
-            fontWeight: 520,
-            color: "var(--pandown-text)",
-          }}
-        >
-          Open
-        </button>
-        <button
-          onClick={handleSave}
-          title="Save file"
-          style={{
-            border: "1px solid transparent",
-            background: "transparent",
-            borderRadius: "4px",
-            padding: "4px 8px",
-            cursor: "pointer",
-            fontSize: "13px",
-            fontWeight: 520,
-            color: "var(--pandown-text)",
-          }}
-        >
-          Save
-        </button>
-        <button
-          onClick={() => setShowExport(true)}
-          title="Export document"
-          style={{
-            border: "1px solid transparent",
-            background: "transparent",
-            borderRadius: "4px",
-            padding: "4px 8px",
-            cursor: "pointer",
-            fontSize: "13px",
-            fontWeight: 520,
-            color: "var(--pandown-text)",
-          }}
-        >
-          Export
-        </button>
-      </Toolbar>
-      <div className="pandown-main" style={{ position: "relative" }}>
-        <div
-          className={`pandown-editor-container ${mode === "split" ? "split-mode" : ""}`}
-          style={{ position: "relative" }}
-        >
-          <div
-            ref={containerRef}
-            className="pandown-source-pane"
-            style={{ height: "100%" }}
-          />
-          {mode === "split" && (
-            <div className="pandown-preview-pane">
-              <PreviewPane markdown={editorState.doc} />
-            </div>
-          )}
-        </div>
-        <Outline
-          headings={headings}
-          onJumpTo={(pos) => {
-            if (view) {
-              view.dispatch({
-                selection: { anchor: pos, head: pos },
-                effects: EditorView.scrollIntoView(pos, { y: "center" }),
-              });
-              view.focus();
-            }
-          }}
-          visible={outlineVisible}
-          onToggle={() => setOutlineVisible((v) => !v)}
-        />
+    <>
+      <div className={`pandown-editor-area ${mode === "split" ? "split-mode" : ""}`}>
+        <div ref={containerRef} className="pandown-source-pane" />
+        {mode === "split" && (
+          <div className="pandown-preview-pane">
+            <PreviewPane markdown={editorState.doc} />
+          </div>
+        )}
       </div>
       <StatusBar
         mode={mode}
@@ -219,6 +169,6 @@ export function Editor({ initialDoc = "" }: EditorProps) {
         open={showExport}
         onClose={() => setShowExport(false)}
       />
-    </div>
+    </>
   );
 }

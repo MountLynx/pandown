@@ -1,0 +1,101 @@
+import type { ReactNode } from "react";
+
+interface SettingsPanelProps {
+  onClose: () => void;
+}
+
+function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="pandown-settings-section">
+      <div className="pandown-settings-section-title">{title}</div>
+      {children}
+    </div>
+  );
+}
+
+function SettingsRow({ label, hint, control }: { label: string; hint?: string; control: ReactNode }) {
+  return (
+    <div className="pandown-settings-row">
+      <div>
+        <div className="pandown-settings-label">{label}</div>
+        {hint && <div className="pandown-settings-hint">{hint}</div>}
+      </div>
+      {control}
+    </div>
+  );
+}
+
+export function SettingsPanel({ onClose }: SettingsPanelProps) {
+  return (
+    <div className="pandown-settings-overlay" onClick={onClose}>
+      <div className="pandown-settings-panel" onClick={(e) => e.stopPropagation()}>
+        <div className="pandown-settings-header">
+          <span className="pandown-settings-title">设置</span>
+          <button className="pandown-settings-close" onClick={onClose}>
+            ✕
+          </button>
+        </div>
+        <div className="pandown-settings-body">
+          <SettingsSection title="编辑器">
+            <SettingsRow
+              label="字体大小"
+              hint="编辑器内容的字号"
+              control={<input type="number" defaultValue={16} style={{ width: 64, padding: "4px 8px", border: "1px solid var(--border-default)", borderRadius: 4, fontSize: 12 }} />}
+            />
+            <SettingsRow
+              label="制表符宽度"
+              control={<input type="number" defaultValue={4} style={{ width: 64, padding: "4px 8px", border: "1px solid var(--border-default)", borderRadius: 4, fontSize: 12 }} />}
+            />
+            <SettingsRow
+              label="自动换行"
+              control={<input type="checkbox" defaultChecked style={{ accentColor: "var(--accent)" }} />}
+            />
+            <SettingsRow
+              label="行号显示"
+              control={<input type="checkbox" style={{ accentColor: "var(--accent)" }} />}
+            />
+          </SettingsSection>
+
+          <SettingsSection title="预览">
+            <SettingsRow
+              label="自动刷新预览"
+              hint="内容变化时自动更新预览"
+              control={<input type="checkbox" defaultChecked style={{ accentColor: "var(--accent)" }} />}
+            />
+            <SettingsRow
+              label="预览 CSS"
+              hint="自定义预览样式表路径"
+              control={<input type="text" defaultValue="" placeholder="/path/to/custom.css" style={{ width: 200, padding: "4px 8px", border: "1px solid var(--border-default)", borderRadius: 4, fontSize: 12 }} />}
+            />
+          </SettingsSection>
+
+          <SettingsSection title="导出">
+            <SettingsRow
+              label="默认导出格式"
+              control={
+                <select style={{ padding: "4px 8px", border: "1px solid var(--border-default)", borderRadius: 4, fontSize: 12 }}>
+                  <option>DOCX</option>
+                  <option>HTML</option>
+                  <option>PDF</option>
+                  <option>LaTeX</option>
+                </select>
+              }
+            />
+            <SettingsRow
+              label="默认 CSL 样式"
+              hint="引文格式"
+              control={<input type="text" defaultValue="apa" style={{ width: 200, padding: "4px 8px", border: "1px solid var(--border-default)", borderRadius: 4, fontSize: 12 }} />}
+            />
+          </SettingsSection>
+
+          <SettingsSection title="关于">
+            <div style={{ fontSize: 13, color: "var(--text-body)", lineHeight: 1.6 }}>
+              <strong>Pandown</strong> v0.1.0<br />
+              基于 Pandoc 的 Markdown 编辑器
+            </div>
+          </SettingsSection>
+        </div>
+      </div>
+    </div>
+  );
+}

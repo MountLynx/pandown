@@ -14,38 +14,14 @@ export function StatusBar({
   wordCount,
 }: StatusBarProps) {
   return (
-    <div
-      style={{
-        height: "var(--pandown-statusbar-height)",
-        borderTop: "1px solid var(--pandown-border)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        padding: "0 12px",
-        fontSize: "12px",
-        color: "var(--pandown-text-muted)",
-        background: "var(--pandown-surface)",
-        userSelect: "none",
-      }}
-    >
-      <div style={{ display: "flex", gap: "16px" }}>
+    <div className="pandown-statusbar">
+      <div className="pandown-statusbar-left">
         <span>Ln {cursorLine}, Col {cursorCol}</span>
         <span>{wordCount} words</span>
       </div>
-      <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-        <button
-          onClick={onToggleMode}
-          style={{
-            border: "1px solid var(--pandown-border)",
-            background: "transparent",
-            borderRadius: "3px",
-            padding: "1px 8px",
-            cursor: "pointer",
-            fontSize: "12px",
-            color: "var(--pandown-text-muted)",
-          }}
-        >
-          {mode === "wysiwyg" ? "WYSIWYG" : "Split Preview"}
+      <div className="pandown-statusbar-right">
+        <button className="pandown-statusbar-btn" onClick={onToggleMode}>
+          {mode === "wysiwyg" ? "WYSIWYG" : "分屏预览"}
         </button>
       </div>
     </div>
