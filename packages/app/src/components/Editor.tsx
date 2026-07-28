@@ -6,10 +6,13 @@ import {
   pandownEditorReactBridge,
   usePandownEditor,
 } from "@pandown/editor-react";
+import { invoke } from "@tauri-apps/api/core";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import { Toolbar } from "./Toolbar.tsx";
 import { StatusBar } from "./StatusBar.tsx";
 import { Outline } from "./Outline.tsx";
 import { PreviewPane } from "./PreviewPane.tsx";
+import { ExportDialog } from "./ExportDialog.tsx";
 
 interface EditorProps {
   initialDoc?: string;
@@ -23,6 +26,44 @@ export function Editor({ initialDoc = "" }: EditorProps) {
   const [headings, setHeadings] = useState<
     { level: number; text: string; from: number }[]
   >([]);
+
+  const [filePath, setFilePath] = useState<string | null>(null);
+  const [showExport, setShowExport] = useState(false);
+
+  const handleOpen = useCallback(async () => {
+    try {
+      const path = await open({
+        filters: [{ name: "Markdown", extensions: ["md"] }],
+      });
+      if (path && typeof path === "string") {
+        const content = await invoke<string>("read_file", { path });
+        if (view) {
+          view.dispatch({
+            changes: { from: 0, to: view.state.doc.length, insert: content },
+          });
+        }
+        setFilePath(path);
+      }
+    } catch (e) {
+      console.error("Failed to open file:", e);
+    }
+  }, [view]);
+
+  const handleSave = useCallback(async () => {
+    if (!view) return;
+    const content = view.state.doc.toString();
+    if (filePath) {
+      await invoke("write_file", { path: filePath, content });
+    } else {
+      const path = await save({
+        filters: [{ name: "Markdown", extensions: ["md"] }],
+      });
+      if (path) {
+        await invoke("write_file", { path, content });
+        setFilePath(path);
+      }
+    }
+  }, [view, filePath]);
 
   const editorState = usePandownEditor(view);
   const activeState = editorState;
@@ -75,7 +116,56 @@ export function Editor({ initialDoc = "" }: EditorProps) {
 
   return (
     <div className="pandown-app">
-      <Toolbar actions={activeState.toolbarActions} />
+      <Toolbar actions={activeState.toolbarActions}>
+        <button
+          onClick={handleOpen}
+          title="Open file"
+          style={{
+            border: "1px solid transparent",
+            background: "transparent",
+            borderRadius: "4px",
+            padding: "4px 8px",
+            cursor: "pointer",
+            fontSize: "13px",
+            fontWeight: 520,
+            color: "var(--pandown-text)",
+          }}
+        >
+          Open
+        </button>
+        <button
+          onClick={handleSave}
+          title="Save file"
+          style={{
+            border: "1px solid transparent",
+            background: "transparent",
+            borderRadius: "4px",
+            padding: "4px 8px",
+            cursor: "pointer",
+            fontSize: "13px",
+            fontWeight: 520,
+            color: "var(--pandown-text)",
+          }}
+        >
+          Save
+        </button>
+        <button
+          onClick={() => setShowExport(true)}
+          title="Export document"
+          style={{
+            border: "1px solid transparent",
+            background: "transparent",
+            borderRadius: "4px",
+            padding: "4px 8px",
+            cursor: "pointer",
+            fontSize: "13px",
+            fontWeight: 520,
+            color: "var(--pandown-text)",
+          }}
+        >
+          Export
+        </button>
+      </Toolbar>
       <div className="pandown-main" style={{ position: "relative" }}>
         <div
           className={`pandown-editor-container ${mode === "split" ? "split-mode" : ""}`}
@@ -119,6 +209,11 @@ export function Editor({ initialDoc = "" }: EditorProps) {
           1
         }
         wordCount={activeState.doc.trim().split(/\s+/).filter(Boolean).length}
+      />
+      <ExportDialog
+        markdown={activeState.doc}
+        open={showExport}
+        onClose={() => setShowExport(false)}
       />
     </div>
   );
