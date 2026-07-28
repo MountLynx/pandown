@@ -1,25 +1,53 @@
+// Grammar re-exports
+export { pandocSuperscript, pandocSubscript, pandocCitation } from "@pandown/grammar";
+
+// Plugin system
 export {
   definePandownPlugin,
   pandownPlugins,
-  listPandownPlugins,
   runPandownCommand,
   listPandownUi,
   searchPandownUi,
-} from "./plugin.ts";
-export type {
-  PandownPlugin,
-  PandownCommand,
-  PandownKeyBinding,
-  PandownUiContribution,
-  PandownUiPlacement,
-  PandownUiAction,
+  listPandownPlugins,
+  type PandownPlugin,
+  type PandownCommand,
+  type PandownUiContribution,
+  type PandownUiAction,
+  type PandownUiPlacement,
+  type PandownKeyBinding,
 } from "./plugin.ts";
 
+// Renderer system
 export {
   registerRenderer,
   getRenderer,
   getAllRenderers,
+  type Renderer,
 } from "./renderers.ts";
-export type {
-  Renderer,
-} from "./renderers.ts";
+
+// WYSIWYG
+export {
+  wysiwygExtension,
+  type WysiwygConfig,
+  emphasisRenderer,
+  strongRenderer,
+  strikethroughRenderer,
+  inlineCodeRenderer,
+  superscriptRenderer,
+  subscriptRenderer,
+  headingRenderer,
+  blockquoteRenderer,
+} from "./wysiwyg/index.ts";
+
+// Citation
+export { citationDecorationExtension } from "./citation.ts";
+
+// Theme + Highlight
+export { pandownTheme } from "./theme.ts";
+export { pandownHighlightStyle } from "./highlight.ts";
+
+// Commands
+export { formattingPlugin } from "./commands/index.ts";
+
+// Main editor factory
+export { pandownEditor, type PandownEditorConfig } from "./editor.ts";
