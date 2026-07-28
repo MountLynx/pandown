@@ -44,7 +44,7 @@ function buildDecorations(view: EditorView, collapse: boolean): DecorationSet {
   }
 
   // Sort by from position for RangeSet
-  decos.sort((a, b) => a.from - b.from);
+  decos.sort((a, b) => a.from - b.from || a.value.startSide - b.value.startSide);
 
   const builder = new RangeSetBuilder<Decoration>();
   for (const d of decos) builder.add(d.from, d.to, d.value);
