@@ -1,0 +1,87 @@
+/* Pandown Editor Styles */
+
+:root {
+  --pandown-bg: #FFFFFF;
+  --pandown-surface: #FAFAFA;
+  --pandown-border: #EEEEEE;
+  --pandown-text: #333333;
+  --pandown-text-muted: #999999;
+  --pandown-accent: #1A6FB5;
+  --pandown-toolbar-height: 44px;
+  --pandown-statusbar-height: 28px;
+  --pandown-outline-width: 240px;
+}
+
+.pandown-app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: var(--pandown-bg);
+  color: var(--pandown-text);
+  font-family: "Noto Sans SC Variable", "Noto Sans SC", sans-serif;
+}
+
+.pandown-main {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+.pandown-editor-container {
+  flex: 1;
+  overflow: hidden;
+}
+
+.pandown-editor-container.split-mode {
+  display: flex;
+}
+
+.pandown-source-pane {
+  flex: 1;
+  overflow: auto;
+  border-right: 1px solid var(--pandown-border);
+}
+
+.pandown-preview-pane {
+  flex: 1;
+  overflow: auto;
+}
+
+/* WYSIWYG decoration classes */
+.cm-pandown-strong {
+  font-weight: 700;
+}
+.cm-pandown-emphasis {
+  font-style: italic;
+}
+.cm-pandown-strikethrough {
+  text-decoration: line-through;
+}
+.cm-pandown-inline-code {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.9em;
+  background: #F5F5F5;
+  border-radius: 3px;
+  padding: 1px 4px;
+}
+.cm-pandown-superscript {
+  vertical-align: super;
+  font-size: 0.8em;
+}
+.cm-pandown-subscript {
+  vertical-align: sub;
+  font-size: 0.8em;
+}
+.cm-pandown-citation {
+  color: #1A6FB5;
+  border-bottom: 1.5px dashed #1A6FB5;
+}
+.cm-pandown-heading {
+  font-weight: 700;
+  color: #1A1C1E;
+}
+.cm-pandown-blockquote {
+  border-left: 3px solid #DDDDDD;
+  padding-left: 12px;
+  color: #555555;
+}
