@@ -1,0 +1,11 @@
+{
+  "name": "pandown",
+  "private": true,
+  "scripts": {
+    "dev": "pnpm --filter @pandown/desktop dev",
+    "build": "pnpm --filter @pandown/desktop build",
+    "test": "pnpm -r --filter './packages/*' test",
+    "typecheck": "pnpm -r --filter './packages/*' typecheck"
+  },
+  "engines": { "node": ">=20" }
+}
