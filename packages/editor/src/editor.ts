@@ -56,6 +56,9 @@ function registerBuiltinRenderers(): void {
   for (const r of renderers) registerRenderer(r);
 }
 
+// Register built-in renderers once at module load, not per-view
+registerBuiltinRenderers();
+
 /**
  * Create the full Pandown editor extension set.
  *
@@ -76,9 +79,6 @@ export function pandownEditor(config: PandownEditorConfig = {}): Extension {
     citations = true,
     ...wysiwygConfig
   } = config;
-
-  // Ensure built-in renderers are registered (idempotent)
-  registerBuiltinRenderers();
 
   const langExtension = markdown({
     extensions: [GFM, pandownExtensions],

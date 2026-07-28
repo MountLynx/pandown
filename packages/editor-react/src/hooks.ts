@@ -1,4 +1,4 @@
-import { useSyncExternalStore, useCallback } from "react";
+import { useSyncExternalStore, useCallback, useMemo } from "react";
 import type { EditorView } from "@codemirror/view";
 import { getPandownEditorReactStore } from "./bridge.ts";
 import { listPandownUi, type PandownUiAction } from "@pandown/editor";
@@ -24,22 +24,31 @@ const EMPTY_STATE: PandownEditorState = {
   docLength: 0,
 };
 
+/**
+ * Track a single revision number via useSyncExternalStore (stable primitive),
+ * then compute derived state with useMemo.
+ * This avoids the infinite loop caused by returning a new object from getSnapshot
+ * (each new object fails Object.is comparison, triggering re-render → new object → …).
+ */
 export function usePandownEditor(
   view: EditorView | null,
 ): PandownEditorState {
   const subscribe = useCallback(
     (callback: () => void) => {
-      if (!view) {
-        callback();
-        return () => {};
-      }
-      const store = getPandownEditorReactStore(view);
-      return store.subscribe(callback);
+      if (!view) { return () => {}; }
+      return getPandownEditorReactStore(view).subscribe(callback);
     },
     [view],
   );
 
-  const getSnapshot = useCallback((): PandownEditorState => {
+  const getSnapshotRevision = useCallback((): number => {
+    if (!view) return 0;
+    return getPandownEditorReactStore(view).getSnapshot();
+  }, [view]);
+
+  const revision = useSyncExternalStore(subscribe, getSnapshotRevision);
+
+  const state = useMemo((): PandownEditorState => {
     if (!view) return EMPTY_STATE;
     const sel = view.state.selection.main;
     return {
@@ -49,9 +58,9 @@ export function usePandownEditor(
       toolbarActions: listPandownUi(view, "toolbar"),
       docLength: view.state.doc.length,
     };
-  }, [view]);
+  }, [revision, view]);
 
-  return useSyncExternalStore(subscribe, getSnapshot);
+  return state;
 }
 
 /**
@@ -64,27 +73,30 @@ export function usePandownCaretAnchor(
 ): { left: number; top: number; bottom: number } | null {
   const subscribe = useCallback(
     (callback: () => void) => {
-      if (!view) {
-        callback();
-        return () => {};
-      }
-      const store = getPandownEditorReactStore(view);
-      return store.subscribe(callback);
+      if (!view) { return () => {}; }
+      return getPandownEditorReactStore(view).subscribe(callback);
     },
     [view],
   );
 
-  const getSnapshot = useCallback(() => {
+  const getSnapshotRevision = useCallback((): number => {
+    if (!view) return 0;
+    return getPandownEditorReactStore(view).getSnapshot();
+  }, [view]);
+
+  const revision = useSyncExternalStore(subscribe, getSnapshotRevision);
+
+  const coords = useMemo(() => {
     if (!view) return null;
-    const coords = view.coordsAtPos(offset);
-    if (!coords) return null;
+    const c = view.coordsAtPos(offset);
+    if (!c) return null;
     const rect = view.dom.getBoundingClientRect();
     return {
-      left: coords.left - rect.left,
-      top: coords.top - rect.top,
-      bottom: coords.bottom - rect.top,
+      left: c.left - rect.left,
+      top: c.top - rect.top,
+      bottom: c.bottom - rect.top,
     };
-  }, [view, offset]);
+  }, [revision, view, offset]);
 
-  return useSyncExternalStore(subscribe, getSnapshot);
+  return coords;
 }
