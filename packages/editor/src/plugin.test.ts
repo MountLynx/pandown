@@ -6,6 +6,7 @@ import {
   pandownPlugins,
   runPandownCommand,
   listPandownUi,
+  searchPandownUi,
   type PandownPlugin,
 } from "./plugin.ts";
 
@@ -113,5 +114,78 @@ describe("plugin system", () => {
     });
     const view = () => createView([p1, p2]);
     expect(view).toThrow();
+  });
+
+  describe("searchPandownUi", () => {
+    it("filters actions by label", () => {
+      const plugin = definePandownPlugin({
+        id: "test",
+        commands: [
+          { id: "test.bold", label: "Bold", run: () => true },
+          { id: "test.italic", label: "Italic", run: () => true },
+        ],
+        ui: [
+          { command: "test.bold", placement: "toolbar" },
+          { command: "test.italic", placement: "toolbar" },
+        ],
+      });
+
+      const view = createView([plugin]);
+      expect(searchPandownUi(view, "toolbar", "bold")).toHaveLength(1);
+      expect(searchPandownUi(view, "toolbar", "bold")[0].label).toBe("Bold");
+      view.destroy();
+    });
+
+    it("filters actions by keywords", () => {
+      const plugin = definePandownPlugin({
+        id: "test",
+        commands: [
+          { id: "test.image", label: "Image", run: () => true },
+        ],
+        ui: [
+          { command: "test.image", placement: "toolbar", keywords: ["img", "picture"] },
+        ],
+      });
+
+      const view = createView([plugin]);
+      expect(searchPandownUi(view, "toolbar", "img")).toHaveLength(1);
+      expect(searchPandownUi(view, "toolbar", "picture")).toHaveLength(1);
+      view.destroy();
+    });
+
+    it("returns all actions when query is empty", () => {
+      const plugin = definePandownPlugin({
+        id: "test",
+        commands: [
+          { id: "test.a", label: "A", run: () => true },
+          { id: "test.b", label: "B", run: () => true },
+        ],
+        ui: [
+          { command: "test.a", placement: "toolbar" },
+          { command: "test.b", placement: "toolbar" },
+        ],
+      });
+
+      const view = createView([plugin]);
+      expect(searchPandownUi(view, "toolbar", "")).toHaveLength(2);
+      expect(searchPandownUi(view, "toolbar", "   ")).toHaveLength(2);
+      view.destroy();
+    });
+
+    it("returns empty array when no actions match", () => {
+      const plugin = definePandownPlugin({
+        id: "test",
+        commands: [
+          { id: "test.foo", label: "Foo", run: () => true },
+        ],
+        ui: [
+          { command: "test.foo", placement: "toolbar" },
+        ],
+      });
+
+      const view = createView([plugin]);
+      expect(searchPandownUi(view, "toolbar", "nonexistent")).toHaveLength(0);
+      view.destroy();
+    });
   });
 });

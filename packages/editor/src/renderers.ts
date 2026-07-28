@@ -1,4 +1,3 @@
-import type { SyntaxNode } from "@lezer/common";
 import { Decoration, type WidgetType } from "@codemirror/view";
 import type { EditorState } from "@codemirror/state";
 
@@ -34,5 +33,5 @@ export function getRenderer(nodeType: string): Renderer | undefined {
 }
 
 export function getAllRenderers(): ReadonlyMap<string, Renderer> {
-  return rendererMap;
+  return new Map(rendererMap);
 }
