@@ -10,6 +10,9 @@ importers:
 
   apps/desktop:
     dependencies:
+      '@codemirror/language':
+        specifier: ^6.12.4
+        version: 6.12.4
       '@codemirror/state':
         specifier: ^6.5.0
         version: 6.7.1

@@ -11,12 +11,13 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@codemirror/language": "^6.12.4",
     "@codemirror/state": "^6.5.0",
     "@codemirror/view": "^6.36.0",
+    "@pandown/app": "workspace:*",
     "@pandown/editor": "workspace:*",
     "@pandown/editor-react": "workspace:*",
     "@pandown/grammar": "workspace:*",
-    "@pandown/app": "workspace:*",
     "@tauri-apps/api": "^2.0.0",
     "@tauri-apps/plugin-dialog": "^2.0.0",
     "@tauri-apps/plugin-store": "^2.0.0",
