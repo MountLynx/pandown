@@ -85,3 +85,8 @@
   padding-left: 12px;
   color: #555555;
 }
+.cm-pandown-link {
+  color: #1A6FB5;
+  text-decoration: underline;
+  cursor: pointer;
+}
