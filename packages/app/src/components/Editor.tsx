@@ -9,6 +9,7 @@ import {
 import { Toolbar } from "./Toolbar.tsx";
 import { StatusBar } from "./StatusBar.tsx";
 import { Outline } from "./Outline.tsx";
+import { PreviewPane } from "./PreviewPane.tsx";
 
 interface EditorProps {
   initialDoc?: string;
@@ -16,10 +17,7 @@ interface EditorProps {
 
 export function Editor({ initialDoc = "" }: EditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const sourceRef = useRef<HTMLDivElement>(null);
-  const previewRef = useRef<HTMLIFrameElement>(null);
   const [view, setView] = useState<EditorView | null>(null);
-  const [sourceView, setSourceView] = useState<EditorView | null>(null);
   const [mode, setMode] = useState<"wysiwyg" | "split">("wysiwyg");
   const [outlineVisible, setOutlineVisible] = useState(true);
   const [headings, setHeadings] = useState<
@@ -27,8 +25,7 @@ export function Editor({ initialDoc = "" }: EditorProps) {
   >([]);
 
   const editorState = usePandownEditor(view);
-  const sourceState = usePandownEditor(sourceView);
-  const activeState = mode === "wysiwyg" ? editorState : sourceState;
+  const activeState = editorState;
 
   // Heading extraction
   const extractHeadingsFromView = useCallback((v: EditorView) => {
@@ -76,8 +73,6 @@ export function Editor({ initialDoc = "" }: EditorProps) {
     return () => v.destroy();
   }, [extractHeadingsFromView]);
 
-  // TODO: split mode source editor + preview will be added in Task 11
-
   return (
     <div className="pandown-app">
       <Toolbar actions={activeState.toolbarActions} />
@@ -89,36 +84,23 @@ export function Editor({ initialDoc = "" }: EditorProps) {
           <div
             ref={containerRef}
             className="pandown-source-pane"
-            style={{ display: mode === "split" ? "none" : "block", height: "100%" }}
+            style={{ height: "100%" }}
           />
           {mode === "split" && (
-            <>
-              <div
-                ref={sourceRef}
-                className="pandown-source-pane"
-                style={{ height: "100%" }}
-              />
-              <div className="pandown-preview-pane">
-                <iframe
-                  ref={previewRef}
-                  style={{ width: "100%", height: "100%", border: "none" }}
-                  sandbox="allow-scripts"
-                  srcDoc="<html><body style='padding:24px;font-family:sans-serif'><p>Preview will appear here</p></body></html>"
-                />
-              </div>
-            </>
+            <div className="pandown-preview-pane">
+              <PreviewPane markdown={editorState.doc} />
+            </div>
           )}
         </div>
         <Outline
           headings={headings}
           onJumpTo={(pos) => {
-            const v = mode === "wysiwyg" ? view : sourceView;
-            if (v) {
-              v.dispatch({
+            if (view) {
+              view.dispatch({
                 selection: { anchor: pos, head: pos },
                 effects: EditorView.scrollIntoView(pos, { y: "center" }),
               });
-              v.focus();
+              view.focus();
             }
           }}
           visible={outlineVisible}

@@ -16,6 +16,7 @@
     "@codemirror/view": "^6.36.0",
     "@pandown/editor": "workspace:*",
     "@pandown/editor-react": "workspace:*",
+    "@tauri-apps/api": "^2.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

@@ -12,6 +12,8 @@ pub fn run() {
             commands::file::read_file,
             commands::file::write_file,
             commands::export::check_pandoc,
+            commands::preview::pandoc_to_html,
+            commands::preview::pandoc_to_html_default,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
