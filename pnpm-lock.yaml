@@ -83,6 +83,9 @@ importers:
       '@tauri-apps/api':
         specifier: ^2.0.0
         version: 2.11.1
+      '@tauri-apps/plugin-dialog':
+        specifier: ^2.0.0
+        version: 2.7.2
       react:
         specifier: ^19.0.0
         version: 19.2.8

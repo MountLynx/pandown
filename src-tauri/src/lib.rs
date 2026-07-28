@@ -12,6 +12,8 @@ pub fn run() {
             commands::file::read_file,
             commands::file::write_file,
             commands::export::check_pandoc,
+            commands::export::export_document,
+            commands::export::default_export_profiles,
             commands::preview::pandoc_to_html,
             commands::preview::pandoc_to_html_default,
         ])
