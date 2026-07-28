@@ -1,5 +1,5 @@
 import { Decoration, type WidgetType } from "@codemirror/view";
-import type { EditorState } from "@codemirror/state";
+import type { EditorState, Range } from "@codemirror/state";
 
 export interface Renderer {
   readonly nodeType: string;
@@ -8,7 +8,7 @@ export interface Renderer {
     node: { from: number; to: number },
     state: EditorState,
     nodes: readonly { from: number; to: number; name: string }[],
-  ) => Decoration[];
+  ) => Range<Decoration>[];
   readonly widget?: (
     node: { from: number; to: number },
     view: { state: EditorState },
