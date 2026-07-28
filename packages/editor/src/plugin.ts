@@ -141,7 +141,7 @@ export function pandownPlugins(
 }
 
 export function listPandownPlugins(
-  state: { facet: <T>(f: Facet<T, any>) => T },
+  state: { facet: <I, O>(f: Facet<I, O>) => O },
 ): readonly PandownPlugin[] {
   return state.facet(registryFacet).plugins;
 }

@@ -56,7 +56,7 @@ describe("renderer registry", () => {
     registerRenderer(r);
 
     const all = getAllRenderers();
-    all.clear();
+    (all as Map<string, Renderer>).clear();
 
     // Internal map should still have the renderer
     expect(getRenderer("Code")).toBe(r);
