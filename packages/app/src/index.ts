@@ -7,5 +7,4 @@ export { PreviewPane } from "./components/PreviewPane.tsx";
 export { ExportDialog } from "./components/ExportDialog.tsx";
 export { CssEditor } from "./components/CssEditor.tsx";
 export { CustomTitleBar } from "./components/CustomTitleBar.tsx";
-export { MenuBar } from "./components/MenuBar.tsx";
 export { SettingsPanel } from "./components/SettingsPanel.tsx";

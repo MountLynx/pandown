@@ -25,15 +25,24 @@ export interface EditorHandle {
 interface EditorProps {
   initialDoc?: string;
   onHeadingsChange?: (headings: { level: number; text: string; from: number }[]) => void;
+  onFilePathChange?: (path: string) => void;
   editorRef?: React.RefObject<EditorHandle | null>;
 }
 
-export function Editor({ initialDoc = "", onHeadingsChange, editorRef }: EditorProps) {
+export function Editor({ initialDoc = "", onHeadingsChange, onFilePathChange, editorRef }: EditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<EditorView | null>(null);
   const [mode, setMode] = useState<"wysiwyg" | "split">("wysiwyg");
   const [filePath, setFilePath] = useState<string | null>(null);
   const [showExport, setShowExport] = useState(false);
+
+  // Notify parent when file path changes
+  const notifyFilePath = useCallback((path: string | null) => {
+    if (path && onFilePathChange) {
+      const name = path.split(/[/\\]/).pop() || path;
+      onFilePathChange(name);
+    }
+  }, [onFilePathChange]);
 
   const editorState = usePandownEditor(view);
   const activeState = editorState;
@@ -97,11 +106,12 @@ export function Editor({ initialDoc = "", onHeadingsChange, editorRef }: EditorP
           });
         }
         setFilePath(path);
+        notifyFilePath(path);
       }
     } catch (e) {
       console.error("Failed to open file:", e);
     }
-  }, [view]);
+  }, [view, notifyFilePath]);
 
   const handleSave = useCallback(async () => {
     if (!view) return;
@@ -115,9 +125,10 @@ export function Editor({ initialDoc = "", onHeadingsChange, editorRef }: EditorP
       if (path) {
         await invoke("write_file", { path, content });
         setFilePath(path);
+        notifyFilePath(path);
       }
     }
-  }, [view, filePath]);
+  }, [view, filePath, notifyFilePath]);
 
   const toggleMode = useCallback(() => {
     setMode((prev) => {

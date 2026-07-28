@@ -59,21 +59,32 @@ html, body {
 
 #root { height: 100%; }
 
-/* ── Title Bar (custom window chrome) ───────────────── */
+/* ── Title Bar (custom window chrome + menus) ───────── */
 
 .pandown-titlebar {
   height: var(--titlebar-height);
   background: var(--bg-primary);
   display: flex;
   align-items: center;
-  justify-content: space-between;
   user-select: none;
   -webkit-user-select: none;
-  padding: 0 8px;
   flex-shrink: 0;
 }
 
-.pandown-titlebar-drag {
+.pandown-titlebar-left {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+}
+
+.pandown-titlebar-winctrl {
+  display: flex;
+  gap: 0;
+  align-items: center;
+  padding-left: 4px;
+}
+
+.pandown-titlebar-center {
   flex: 1;
   height: 100%;
   display: flex;
@@ -82,31 +93,46 @@ html, body {
   cursor: default;
 }
 
-.pandown-titlebar-drag[data-tauri-drag-region] {
+.pandown-titlebar-center[data-tauri-drag-region] {
   cursor: grab;
 }
 
-.pandown-titlebar-logo {
+.pandown-titlebar-filename {
   font-size: 12px;
-  font-weight: 620;
+  font-weight: 540;
   color: var(--text-primary);
-  letter-spacing: 0.02em;
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  opacity: 0.75;
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.pandown-titlebar-logo::before {
-  content: "¶";
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--accent);
+.pandown-titlebar-right {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding-right: 8px;
 }
 
-.pandown-window-controls {
+.pandown-titlebar-icon-wrap {
   display: flex;
-  gap: 4px;
   align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  height: var(--titlebar-height);
+}
+
+.pandown-titlebar-icon {
+  display: block;
+  image-rendering: auto;
+}
+
+.pandown-titlebar-menus {
+  display: flex;
+  align-items: center;
+  gap: 0;
 }
 
 .pandown-window-btn {
@@ -135,17 +161,42 @@ html, body {
   opacity: 1;
 }
 
-/* ── Menu Bar ───────────────────────────────────────── */
+/* ── Menu (in-titlebar) ─────────────────────────────── */
 
-.pandown-menubar {
-  height: var(--menubar-height);
-  background: var(--bg-secondary);
+.pandown-menubar-item {
+  position: relative;
+}
+
+.pandown-menubar-btn {
+  height: 24px;
+  padding: 0 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 520;
+  cursor: pointer;
+  border-radius: 4px;
   display: flex;
   align-items: center;
-  padding: 0 8px;
-  gap: 0;
-  flex-shrink: 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  gap: 4px;
+  opacity: 0.75;
+  transition: opacity 0.12s ease, background 0.12s ease;
+}
+
+.pandown-menubar-btn:hover,
+.pandown-menubar-btn[data-active="true"] {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.pandown-menubar-btn[data-active="true"] {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.pandown-menubar-btn.placeholder {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .pandown-menubar-item {
@@ -255,7 +306,7 @@ html, body {
   display: flex;
   flex: 1;
   overflow: hidden;
-  height: calc(100vh - var(--titlebar-height) - var(--menubar-height));
+  height: calc(100vh - var(--titlebar-height));
 }
 
 /* ── Left Sidebar (Outline) ─────────────────────────── */

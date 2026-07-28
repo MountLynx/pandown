@@ -9,6 +9,13 @@
     "beforeDevCommand": "pnpm --filter @pandown/desktop dev",
     "beforeBuildCommand": "pnpm --filter @pandown/desktop build"
   },
+  "bundle": {
+    "icon": [
+      "icons/32x32.ico",
+      "icons/128x128.ico",
+      "icons/256x256.ico"
+    ]
+  },
   "app": {
     "windows": [
       {
