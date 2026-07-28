@@ -17,10 +17,9 @@ interface MenuGroup {
 interface MenuBarProps {
   groups: MenuGroup[];
   onOpenSettings?: () => void;
-  onExport?: () => void;
 }
 
-export function MenuBar({ groups, onOpenSettings, onExport }: MenuBarProps) {
+export function MenuBar({ groups, onOpenSettings }: MenuBarProps) {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -57,12 +56,6 @@ export function MenuBar({ groups, onOpenSettings, onExport }: MenuBarProps) {
       label: "设置",
       items: [
         { label: "打开设置", action: onOpenSettings },
-      ],
-    },
-    {
-      label: "导出",
-      items: [
-        { label: "导出文档…", action: onExport },
       ],
     },
   ];

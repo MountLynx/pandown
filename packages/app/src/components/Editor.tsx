@@ -17,6 +17,7 @@ export interface EditorHandle {
   saveFile: () => Promise<void>;
   exportDoc: () => void;
   jumpTo: (pos: number) => void;
+  insertAtCursor: (text: string) => void;
   getHeadings: () => { level: number; text: string; from: number }[];
   reloadDoc: (doc: string) => void;
 }
@@ -62,6 +63,14 @@ export function Editor({ initialDoc = "", onHeadingsChange, editorRef }: EditorP
           view.dispatch({
             selection: { anchor: pos, head: pos },
             effects: EditorView.scrollIntoView(pos, { y: "center" }),
+          });
+          view.focus();
+        },
+        insertAtCursor: (text: string) => {
+          const { from } = view.state.selection.main;
+          view.dispatch({
+            changes: { from, insert: text },
+            selection: { anchor: from + text.length },
           });
           view.focus();
         },

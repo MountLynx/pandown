@@ -5,34 +5,9 @@ import { Outline } from "./components/Outline.tsx";
 import { Editor, type EditorHandle } from "./components/Editor.tsx";
 import { SettingsPanel } from "./components/SettingsPanel.tsx";
 
-const MENU_CONFIG = [
-  {
-    label: "文件",
-    items: [
-      { label: "打开文件", shortcut: "Ctrl+O" },
-      { label: "保存", shortcut: "Ctrl+S" },
-      { label: "另存为…", shortcut: "Ctrl+Shift+S" },
-      { separator: true, label: "" },
-      { label: "关闭", shortcut: "Ctrl+W" },
-    ] as const,
-  },
-  {
-    label: "编辑",
-    items: [
-      { label: "撤销", shortcut: "Ctrl+Z" },
-      { label: "重做", shortcut: "Ctrl+Y" },
-      { separator: true, label: "" },
-      { label: "剪切", shortcut: "Ctrl+X" },
-      { label: "复制", shortcut: "Ctrl+C" },
-      { label: "粘贴", shortcut: "Ctrl+V" },
-    ] as const,
-  },
-  {
-    label: "格式",
-    disabled: true,
-    items: [{ label: "格式设置…" }] as const,
-  },
-];
+function wrapSelection(prefix: string, suffix = prefix): string {
+  return `${prefix}文本${suffix}`;
+}
 
 export function App() {
   const [headings, setHeadings] = useState<
@@ -40,6 +15,10 @@ export function App() {
   >([]);
   const [showSettings, setShowSettings] = useState(false);
   const editorRef = useRef<EditorHandle | null>(null);
+
+  const insert = useCallback((text: string) => {
+    editorRef.current?.insertAtCursor(text);
+  }, []);
 
   const handleOpen = useCallback(() => {
     editorRef.current?.openFile();
@@ -53,12 +32,6 @@ export function App() {
     editorRef.current?.exportDoc();
   }, []);
 
-  const handleJumpToHeading = useCallback((pos: number) => {
-    editorRef.current?.reloadDoc(""); // not needed — the jump will go through view
-    // The outline jump uses EditorView directly, handled inside Editor
-  }, []);
-
-  // Build menu with real actions
   const menuGroups = [
     {
       label: "文件",
@@ -84,8 +57,28 @@ export function App() {
     },
     {
       label: "格式",
-      disabled: true,
-      items: [{ label: "格式设置…" }],
+      items: [
+        { label: "加粗", shortcut: "Ctrl+B", action: () => insert("**加粗**") },
+        { label: "斜体", shortcut: "Ctrl+I", action: () => insert("*斜体*") },
+        { label: "删除线", shortcut: "Ctrl+Shift+S", action: () => insert("~~删除线~~") },
+        { label: "内联代码", shortcut: "Ctrl+`", action: () => insert("`代码`") },
+        { separator: true, label: "" },
+        { label: "上标", action: () => insert("^上标^") },
+        { label: "下标", action: () => insert("~下标~") },
+        { separator: true, label: "" },
+        { label: "标题 1", shortcut: "Ctrl+1", action: () => insert("# 标题\n") },
+        { label: "标题 2", shortcut: "Ctrl+2", action: () => insert("## 标题\n") },
+        { label: "标题 3", shortcut: "Ctrl+3", action: () => insert("### 标题\n") },
+        { separator: true, label: "" },
+        { label: "引用块", action: () => insert("> 引用\n") },
+        { label: "无序列表", action: () => insert("- 项目\n") },
+        { label: "有序列表", action: () => insert("1. 项目\n") },
+        { label: "代码块", action: () => insert("```\n\n```") },
+        { separator: true, label: "" },
+        { label: "水平线", action: () => insert("\n---\n") },
+        { label: "图片", action: () => insert("![图片描述](url)") },
+        { label: "链接", action: () => insert("[链接文本](url)") },
+      ],
     },
   ];
 
@@ -95,7 +88,6 @@ export function App() {
       <MenuBar
         groups={menuGroups}
         onOpenSettings={() => setShowSettings(true)}
-        onExport={handleExport}
       />
       <div className="pandown-body">
         <Outline
