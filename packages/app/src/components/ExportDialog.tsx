@@ -29,6 +29,13 @@ export function ExportDialog({ markdown, open, onClose }: ExportDialogProps) {
     invoke<ExportProfile[]>("default_export_profiles").then(setProfiles);
   }, []);
 
+  // Auto-select the first profile when profiles load
+  useEffect(() => {
+    if (profiles.length > 0 && !selected) {
+      setSelected(profiles[0].id);
+    }
+  }, [profiles, selected]);
+
   const handleExport = useCallback(async () => {
     if (!selected) return;
     setExporting(true);

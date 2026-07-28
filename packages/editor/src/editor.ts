@@ -20,7 +20,13 @@ import {
   superscriptRenderer,
   subscriptRenderer,
   headingRenderer,
+  heading2Renderer,
+  heading3Renderer,
+  heading4Renderer,
+  heading5Renderer,
+  heading6Renderer,
   blockquoteRenderer,
+  linkRenderer,
 } from "./wysiwyg/index.ts";
 
 export interface PandownEditorConfig extends WysiwygConfig {
@@ -39,7 +45,13 @@ function registerBuiltinRenderers(): void {
     superscriptRenderer,
     subscriptRenderer,
     headingRenderer,
+    heading2Renderer,
+    heading3Renderer,
+    heading4Renderer,
+    heading5Renderer,
+    heading6Renderer,
     blockquoteRenderer,
+    linkRenderer,
   ];
   for (const r of renderers) registerRenderer(r);
 }

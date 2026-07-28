@@ -40,6 +40,8 @@ describe("wysiwyg engine", () => {
     view.dispatch({
       selection: { anchor: 8, head: 8 }, // inside "world"
     });
+    // Markers should be visible when cursor is inside bold
+    expect(view.state.doc.sliceString(6, 15)).toBe("**world**");
     view.destroy();
   });
 

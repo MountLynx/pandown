@@ -36,7 +36,7 @@ const baseStyles = EditorView.theme(
       padding: "0 6px",
     },
     // Markdown syntax tokens (faded when idle)
-    ".cm-markra-syntax": {
+    ".cm-pandown-syntax": {
       color: "#D7D5D5",
     },
   },
