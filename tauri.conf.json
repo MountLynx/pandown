@@ -4,10 +4,10 @@
   "version": "0.1.0",
   "identifier": "com.pandown.app",
   "build": {
-    "frontendDist": "../dist",
+    "frontendDist": "../apps/desktop/dist",
     "devUrl": "http://localhost:1420",
-    "beforeDevCommand": "pnpm dev",
-    "beforeBuildCommand": "pnpm build"
+    "beforeDevCommand": "pnpm --filter @pandown/desktop dev",
+    "beforeBuildCommand": "pnpm --filter @pandown/desktop build"
   },
   "app": {
     "windows": [

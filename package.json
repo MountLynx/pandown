@@ -5,7 +5,10 @@
     "dev": "pnpm --filter @pandown/desktop dev",
     "build": "pnpm --filter @pandown/desktop build",
     "test": "pnpm -r --filter './packages/*' test",
-    "typecheck": "pnpm -r --filter './packages/*' typecheck"
+    "typecheck": "pnpm -r --filter './packages/*' typecheck",
+    "tauri": "pnpm --filter @pandown/desktop tauri",
+    "tauri:dev": "pnpm --filter @pandown/desktop tauri dev",
+    "tauri:build": "pnpm --filter @pandown/desktop tauri build"
   },
   "engines": { "node": ">=20" }
 }
