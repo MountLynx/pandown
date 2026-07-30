@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { setAutoAlignEnabled } from "@pandown/editor";
+import { setPreviewRefreshMode, type PreviewRefreshMode } from "./PreviewPane.tsx";
 
 interface SettingsPanelProps {
   onClose: () => void;
@@ -27,6 +28,7 @@ function SettingsRow({ label, hint, control }: { label: string; hint?: string; c
 }
 
 export function SettingsPanel({ onClose }: SettingsPanelProps) {
+  const [refreshMode, setLocalRefreshMode] = useState<PreviewRefreshMode>("debounced");
   return (
     <div className="pandown-settings-overlay" onClick={onClose}>
       <div className="pandown-settings-panel" onClick={(e) => e.stopPropagation()}>
@@ -71,9 +73,22 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
 
           <SettingsSection title="预览">
             <SettingsRow
-              label="自动刷新预览"
-              hint="内容变化时自动更新预览"
-              control={<input type="checkbox" defaultChecked style={{ accentColor: "var(--accent)" }} />}
+              label="预览刷新强度"
+              hint="手动：点击按钮刷新；自动：编辑后自动刷新"
+              control={
+                <select
+                  value={refreshMode}
+                  onChange={(e) => {
+                    const mode = e.target.value as PreviewRefreshMode;
+                    setLocalRefreshMode(mode);
+                    setPreviewRefreshMode(mode);
+                  }}
+                  style={{ padding: "4px 8px", border: "1px solid var(--border-default)", borderRadius: 4, fontSize: 12 }}
+                >
+                  <option value="manual">手动刷新</option>
+                  <option value="debounced">自动刷新</option>
+                </select>
+              }
             />
             <SettingsRow
               label="预览 CSS"
