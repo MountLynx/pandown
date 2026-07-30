@@ -1,7 +1,7 @@
 import { markdown } from "@codemirror/lang-markdown";
 import { codeFolding } from "@codemirror/language";
 import { type Extension } from "@codemirror/state";
-import { keymap } from "@codemirror/view";
+import { EditorView, keymap } from "@codemirror/view";
 import { syntaxTree } from "@codemirror/language";
 import { GFM } from "@lezer/markdown";
 import { pandownExtensions } from "@pandown/grammar";
@@ -76,6 +76,7 @@ export function pandownEditor(config: PandownEditorConfig = {}): Extension {
     pandownHighlightStyle,
     pandownTheme,
     codeFolding(),
+    EditorView.lineWrapping,
     pandownPlugins([formattingPlugin, tablePlugin, ...plugins]),
     wysiwygExtension(),
     mathHoverPlugin,
