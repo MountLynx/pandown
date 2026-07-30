@@ -1,4 +1,4 @@
-import { EditorSelection } from "@codemirror/state";
+import { EditorSelection, EditorState } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import { findTableBlock } from "./table-detect.ts";
 import { alignTable } from "./table-align.ts";
@@ -64,22 +64,38 @@ export function handleTableEnter(view: EditorView): boolean {
   // Let Enter propagate (exit table) on an empty row
   if (isEmptyRow) return false;
 
-  // Count columns from separator row
+  // Build the new document text with row inserted
   const sepLine = view.state.doc.line(block.startLine + block.separatorIndex);
   const colCount = sepLine.text.split("|").length - 2;
-
-  // Build empty row with correct column count
   const emptyCells = Array(colCount).fill("");
   const emptyRow = `| ${emptyCells.join(" | ")} |`;
 
-  // Insert after current line
-  view.dispatch({
-    changes: { from: currentLine.to, insert: "\n" + emptyRow },
-    selection: { anchor: currentLine.to + 1 + emptyRow.length },
-  });
+  // Build new document text with empty row inserted
+  const newDocText =
+    view.state.doc.sliceString(0, currentLine.to) +
+    "\n" + emptyRow +
+    view.state.doc.sliceString(currentLine.to);
 
-  // Realign
-  applyAlignment(view);
+  // Create a temporary doc to align (synchronous, no DOM needed)
+  const tempDoc = EditorState.create({ doc: newDocText }).doc;
+
+  const newBlock = findTableBlock(tempDoc, cursorLine + 1);
+  if (!newBlock || newBlock.separatorIndex < 0) return false;
+
+  const aligned = alignTable(tempDoc, newBlock);
+  if (!aligned) return false;
+
+  // Single dispatch: replace original table block with aligned text
+  const firstOrig = view.state.doc.line(block.startLine);
+  const lastOrig = view.state.doc.line(block.endLine);
+  view.dispatch({
+    changes: {
+      from: firstOrig.from,
+      to: lastOrig.to,
+      insert: aligned.lines.join("\n"),
+    },
+    selection: { anchor: firstOrig.from + 2 },
+  });
   return true;
 }
 
