@@ -82,7 +82,7 @@ export function pandownEditor(config: PandownEditorConfig = {}): Extension {
     citations ? citationDecorationExtension : [],
     keymap.of([
       { key: "Enter", run: handleTableEnter },
-      // Tab: context-aware — table → next cell, code/list → 2 spaces, else → tab
+      // Tab: context-aware — table → next cell, code/list → 4-space indent, else → tab
       { key: "Tab", run: (view) => {
         const pos = view.state.selection.main.from;
         const tree = syntaxTree(view.state);
@@ -97,11 +97,11 @@ export function pandownEditor(config: PandownEditorConfig = {}): Extension {
         }
         if (ctx === "table") return handleTableTab(view);
         if (ctx === "code" || ctx === "list") {
-          const { from, to } = view.state.selection.main;
-          view.dispatch({ changes: { from, to, insert: "  " }, selection: { anchor: from + 2 } });
+          const line = view.state.doc.lineAt(pos);
+          view.dispatch({ changes: { from: line.from, insert: "    " } });
           return true;
         }
-        view.dispatch({ changes: { from: pos, insert: "\t" } });
+        view.dispatch({ changes: { from: pos, insert: "\t" }, selection: { anchor: pos + 1 } });
         return true;
       } },
     ]),
