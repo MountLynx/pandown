@@ -61,5 +61,8 @@ export {
 // Math
 export { mathHoverPlugin, findMathRanges } from "./math/index.ts";
 
+// Preview renderer
+export { renderPreview } from "./preview-renderer/index.ts";
+
 // Main editor factory
 export { pandownEditor, type PandownEditorConfig } from "./editor.ts";

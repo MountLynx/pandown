@@ -1,48 +1,42 @@
 import { useEffect, useRef, useState, useCallback } from "react";
+import type { EditorState } from "@codemirror/state";
 import { invoke } from "@tauri-apps/api/core";
+import { renderPreview } from "@pandown/editor";
 
-export type PreviewRefreshMode = "manual" | "debounced";
-
-/** Module-level refresh mode (set from SettingsPanel). */
-let _refreshMode: PreviewRefreshMode = "debounced";
-
-export function setPreviewRefreshMode(mode: PreviewRefreshMode): void {
-  _refreshMode = mode;
-}
-
-export function getPreviewRefreshMode(): PreviewRefreshMode {
-  return _refreshMode;
-}
+export type PreviewMode = "live" | "pandoc";
 
 interface PreviewPaneProps {
-  markdown: string;
-  customCss?: string;
-  /** Override module-level setting for this instance. */
-  refreshMode?: PreviewRefreshMode;
+  state: EditorState;
+  css?: string;
 }
 
-export function PreviewPane({ markdown, customCss, refreshMode }: PreviewPaneProps) {
+export function PreviewPane({ state, css }: PreviewPaneProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [mode, setMode] = useState<PreviewMode>("live");
   const [html, setHtml] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const latestMdRef = useRef(markdown);
 
-  const mode = refreshMode ?? _refreshMode;
-  latestMdRef.current = markdown;
-
-  const doRender = useCallback(async (md: string) => {
-    if (!md.trim()) {
-      setHtml("<html><body><p style='color:#999'>Empty document</p></body></html>");
+  // Live mode: synchronous tree-walk render on every state change
+  useEffect(() => {
+    if (mode !== "live") return;
+    try {
+      const result = renderPreview(state, css);
+      setHtml(result);
       setError(null);
-      return;
+    } catch (e) {
+      setError(String(e));
     }
+  }, [state, css, mode]);
+
+  // Pandoc mode: debounced invoke
+  const doPandocRender = useCallback(async () => {
     setLoading(true);
     try {
       const result = await invoke<string>("pandoc_to_html", {
-        markdown: md,
-        css: customCss ?? null,
+        markdown: state.doc.toString(),
+        css: css ?? null,
       });
       setHtml(result);
       setError(null);
@@ -50,31 +44,23 @@ export function PreviewPane({ markdown, customCss, refreshMode }: PreviewPanePro
       setError(String(e));
     }
     setLoading(false);
-  }, [customCss]);
+  }, [state, css]);
 
-  // Debounced auto-refresh when in debounced mode
-  const prevMdRef = useRef(markdown);
-  if (mode === "debounced" && markdown !== prevMdRef.current) {
-    prevMdRef.current = markdown;
-    if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => doRender(markdown), 800);
-  }
-
-  // Initial render on mount
   useEffect(() => {
-    doRender(markdown);
-  }, []); // only on mount
-
-  const handleRefresh = useCallback(() => {
+    if (mode !== "pandoc") return;
     if (timerRef.current) clearTimeout(timerRef.current);
-    doRender(latestMdRef.current);
-  }, [doRender]);
+    timerRef.current = setTimeout(doPandocRender, 800);
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, [doPandocRender, mode]);
 
-  const hasContent = html && !error;
+  const toggleMode = useCallback(() => {
+    setMode((m) => (m === "live" ? "pandoc" : "live"));
+  }, []);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      {/* Toolbar row */}
       <div
         style={{
           display: "flex",
@@ -88,11 +74,9 @@ export function PreviewPane({ markdown, customCss, refreshMode }: PreviewPanePro
           background: "var(--bg-surface-muted)",
         }}
       >
-        <span>
-          {loading ? "转换中…" : mode === "manual" ? "手动刷新" : "自动刷新"}
-        </span>
+        <span>{loading ? "转换中…" : mode === "live" ? "实时预览" : "pandoc预览"}</span>
         <button
-          onClick={handleRefresh}
+          onClick={mode === "live" ? doPandocRender : toggleMode}
           disabled={loading}
           style={{
             border: "1px solid var(--border-default)",
@@ -101,18 +85,11 @@ export function PreviewPane({ markdown, customCss, refreshMode }: PreviewPanePro
             padding: "2px 10px",
             cursor: "pointer",
             fontSize: "11px",
-            color: loading ? "var(--text-muted)" : "var(--text-secondary)",
-            display: "flex",
-            alignItems: "center",
-            gap: "4px",
           }}
-          title="刷新预览"
         >
-          {loading ? "⟳" : "↻"} 刷新
+          {mode === "live" ? "pandoc预览" : "实时预览"}
         </button>
       </div>
-
-      {/* Preview area */}
       <div style={{ flex: 1, overflow: "auto", position: "relative" }}>
         {error ? (
           <div
@@ -124,7 +101,6 @@ export function PreviewPane({ markdown, customCss, refreshMode }: PreviewPanePro
               whiteSpace: "pre-wrap",
             }}
           >
-            Pandoc Error:
             {error}
           </div>
         ) : (

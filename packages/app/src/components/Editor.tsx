@@ -162,9 +162,9 @@ export function Editor({ initialDoc = "", onHeadingsChange, onFilePathChange, ed
     <>
       <div className={`pandown-editor-area ${mode === "split" ? "split-mode" : ""}`}>
         <div ref={containerRef} className="pandown-source-pane" />
-        {mode === "split" && (
+        {view && mode === "split" && (
           <div className="pandown-preview-pane">
-            <PreviewPane markdown={editorState.doc} />
+            <PreviewPane state={view.state} />
           </div>
         )}
       </div>
