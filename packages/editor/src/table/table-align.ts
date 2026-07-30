@@ -81,19 +81,15 @@ export function alignTable(doc: Text, block: TableBlock): AlignedTable {
   // Build formatted rows
   const formatted: string[] = [];
 
-  // Compute max width per column across ALL rows (including separator)
+  // Compute max content width per column from DATA rows only
   const maxCols = Math.max(...parsed.map((c) => c.length));
   const colWidths: number[] = Array(maxCols).fill(0);
   for (let r = 0; r < parsed.length; r++) {
+    if (isSep[r]) continue; // skip separator for column width
     const cells = parsed[r];
     for (let c = 0; c < cells.length; c++) {
-      const w = isSep[r] ? cellWidth(cells[c]) : cells[c].length;
-      colWidths[c] = Math.max(colWidths[c], w);
+      colWidths[c] = Math.max(colWidths[c], cells[c].length);
     }
-  }
-  // Ensure min column width of 3 for tables with a separator
-  if (isSep.some(Boolean)) {
-    for (let c = 0; c < maxCols; c++) colWidths[c] = Math.max(colWidths[c], 3);
   }
 
   // Pad all rows to same column count
@@ -110,7 +106,7 @@ export function alignTable(doc: Text, block: TableBlock): AlignedTable {
         // to match data cells which have ` content ` (space on each side)
         parts.push(padSeparatorCell(cells[c], colWidths[c] + 2));
       } else {
-        parts.push((cells[c] || "").padEnd(colWidths[c]));
+        parts.push((cells[c] || "").padEnd(Math.max(colWidths[c], 1)));
       }
     }
     // Separator: |------|  (no spaces, standard GFM)
