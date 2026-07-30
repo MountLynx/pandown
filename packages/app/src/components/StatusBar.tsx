@@ -21,7 +21,7 @@ export function StatusBar({
       </div>
       <div className="pandown-statusbar-right">
         <button className="pandown-statusbar-btn" onClick={onToggleMode}>
-          {mode === "wysiwyg" ? "WYSIWYG" : "分屏预览"}
+          {mode === "wysiwyg" ? "编辑" : "分屏"}
         </button>
       </div>
     </div>
