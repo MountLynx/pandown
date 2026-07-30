@@ -15,9 +15,9 @@ const md = new MarkdownIt({
   linkify: true,
   typographer: false,
   breaks: false,
+} as any)
   // GFM: ~~strikethrough~~
-  strikethrough: true,
-})
+  .enable("strikethrough")
   .use(pandocPlugin);
 
 /**
