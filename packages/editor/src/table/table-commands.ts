@@ -47,8 +47,8 @@ function cursorColumn(view: EditorView): number {
 
 /**
  * Enter key handler inside a table.
- * - If the current row is empty (only pipes/spaces), let Enter propagate (exit table).
- * - Otherwise, insert a new empty row after current, then realign.
+ * - If the current row is empty → replace it with a blank line (exit table).
+ * - Otherwise → insert a new row after current, align, place cursor in first cell.
  */
 export function handleTableEnter(view: EditorView): boolean {
   const cursorLine = view.state.doc.lineAt(view.state.selection.main.head).number;
@@ -57,44 +57,54 @@ export function handleTableEnter(view: EditorView): boolean {
 
   const currentLine = view.state.doc.line(cursorLine);
 
-  // Check if current row is empty (only pipes and whitespace)
+  // Empty row at end of table → replace with blank line (exit table)
   const isEmptyRow = /^\s*\|[\s|]*\|\s*$/.test(currentLine.text) &&
     currentLine.text.replace(/[\s|]/g, "").length < 2;
+  if (isEmptyRow) {
+    view.dispatch({
+      changes: { from: currentLine.from, to: currentLine.to, insert: "" },
+      selection: { anchor: currentLine.from },
+    });
+    return true;
+  }
 
-  // Let Enter propagate (exit table) on an empty row
-  if (isEmptyRow) return false;
-
-  // Build the new document text with row inserted
+  // Not empty → insert new row after current, align
   const sepLine = view.state.doc.line(block.startLine + block.separatorIndex);
   const colCount = sepLine.text.split("|").length - 2;
   const emptyCells = Array(colCount).fill("");
   const emptyRow = `| ${emptyCells.join(" | ")} |`;
 
-  // Build new document text with empty row inserted
+  // Simulate the inserted document for alignment
   const newDocText =
     view.state.doc.sliceString(0, currentLine.to) +
     "\n" + emptyRow +
     view.state.doc.sliceString(currentLine.to);
 
-  // Create a temporary doc to align (synchronous, no DOM needed)
   const tempDoc = EditorState.create({ doc: newDocText }).doc;
-
   const newBlock = findTableBlock(tempDoc, cursorLine + 1);
   if (!newBlock || newBlock.separatorIndex < 0) return false;
 
   const aligned = alignTable(tempDoc, newBlock);
   if (!aligned) return false;
 
-  // Single dispatch: replace original table block with aligned text
+  // Replace original table block with aligned text
   const firstOrig = view.state.doc.line(block.startLine);
   const lastOrig = view.state.doc.line(block.endLine);
+
+  // Cursor position: start of the newly inserted row (index cursorLine - block.startLine + 1)
+  const newRowIdx = cursorLine - block.startLine + 1;
+  let cursorPos = firstOrig.from;
+  for (let i = 0; i < newRowIdx && i < aligned.lines.length; i++) {
+    cursorPos += aligned.lines[i].length + 1; // +1 for \n
+  }
+
   view.dispatch({
     changes: {
       from: firstOrig.from,
       to: lastOrig.to,
       insert: aligned.lines.join("\n"),
     },
-    selection: { anchor: firstOrig.from + 2 },
+    selection: { anchor: cursorPos + 2 }, // skip "| "
   });
   return true;
 }
@@ -113,13 +123,31 @@ export function handleTableTab(view: EditorView): boolean {
   const colCount = sepLine.text.split("|").length - 2;
 
   if (col >= colCount - 1) {
-    // Last column: Add new row after current, move to start
+    // Last column: Add new row after current, use single-transaction alignment
     const emptyCells = Array(colCount).fill("");
     const emptyRow = `| ${emptyCells.join(" | ")} |`;
+    const newDocText =
+      view.state.doc.sliceString(0, currentLine.to) +
+      "\n" + emptyRow +
+      view.state.doc.sliceString(currentLine.to);
+    const tempDoc = EditorState.create({ doc: newDocText }).doc;
+    const newBlock = findTableBlock(tempDoc, cursorLine + 1);
+    if (!newBlock || newBlock.separatorIndex < 0) return false;
+    const aligned = alignTable(tempDoc, newBlock);
+    if (!aligned) return false;
+    const firstOrig = view.state.doc.line(block.startLine);
+    const lastOrig = view.state.doc.line(block.endLine);
+    // The new row is at index cursorLine - block.startLine + 1
+    const newRowIdx = cursorLine - block.startLine + 1;
+    let cursorPos = firstOrig.from;
+    for (let i = 0; i < newRowIdx && i < aligned.lines.length; i++) {
+      cursorPos += aligned.lines[i].length + 1;
+    }
     view.dispatch({
-      changes: { from: currentLine.to, insert: "\n" + emptyRow },
-      selection: { anchor: currentLine.to + 2 }, // after newline + first |
+      changes: { from: firstOrig.from, to: lastOrig.to, insert: aligned.lines.join("\n") },
+      selection: { anchor: cursorPos + 2 },
     });
+    return true;
   } else {
     // Move to next cell — find the next | after cursor
     const text = currentLine.text;
@@ -130,10 +158,10 @@ export function handleTableTab(view: EditorView): boolean {
         selection: { anchor: currentLine.from + nextPipe + 1 },
       });
     }
+    // Realign after cursor move (single dispatch, same doc)
+    applyAlignment(view);
+    return true;
   }
-
-  applyAlignment(view);
-  return true;
 }
 
 /**
