@@ -19,7 +19,7 @@ describe("alignTable", () => {
     const result = align(["|a|b|c|", "|---|---|---|", "|1|2|3|"], 1);
     expect(result?.lines).toEqual([
       "| a   | b   | c   |",
-      "|---|---|---|",
+      "| --- | --- | --- |",
       "| 1   | 2   | 3   |",
     ]);
   });
@@ -28,7 +28,7 @@ describe("alignTable", () => {
     const result = align(["|a|longcell|c|", "|---|---|---|", "|1|2|3|"], 1);
     expect(result?.lines).toEqual([
       "| a   | longcell | c   |",
-      "|---|--------|---|",
+      "| --- | -------- | --- |",
       "| 1   | 2        | 3   |",
     ]);
   });
@@ -41,7 +41,7 @@ describe("alignTable", () => {
   it("preserves leading whitespace", () => {
     const result = align(["  | a | b |", "  |---|---|", "  | 1 | 2 |"], 1);
     expect(result?.lines[0]).toBe("  | a   | b   |");
-    expect(result?.lines[1]).toBe("  |---|---|");
+    expect(result?.lines[1]).toBe("  | --- | --- |");
     expect(result?.lines[2]).toBe("  | 1   | 2   |");
   });
 

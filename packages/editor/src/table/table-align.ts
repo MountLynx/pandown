@@ -103,19 +103,16 @@ export function alignTable(doc: Text, block: TableBlock): AlignedTable {
 
   for (let r = 0; r < parsed.length; r++) {
     const cells = parsed[r];
-    if (isSep[r]) {
-      const parts: string[] = [];
-      for (let c = 0; c < cells.length; c++) {
+    const parts: string[] = [];
+    for (let c = 0; c < cells.length; c++) {
+      if (isSep[r]) {
         parts.push(padSeparatorCell(cells[c], colWidths[c]));
-      }
-      formatted.push(`${ws[r]}|${parts.join("|")}|`);
-    } else {
-      const parts: string[] = [];
-      for (let c = 0; c < cells.length; c++) {
+      } else {
         parts.push((cells[c] || "").padEnd(colWidths[c]));
       }
-      formatted.push(`${ws[r]}| ${parts.join(" | ")} |`);
     }
+    // All rows use the same "| col | col |" spacing
+    formatted.push(`${ws[r]}| ${parts.join(" | ")} |`);
   }
 
   const firstLine = doc.line(block.startLine);
