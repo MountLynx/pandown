@@ -75,20 +75,47 @@ export function PreviewPane({ state, css }: PreviewPaneProps) {
         }}
       >
         <span>{loading ? "转换中…" : mode === "live" ? "实时预览" : "pandoc预览"}</span>
-        <button
-          onClick={mode === "live" ? doPandocRender : toggleMode}
-          disabled={loading}
-          style={{
-            border: "1px solid var(--border-default)",
-            background: "var(--bg-surface)",
-            borderRadius: "4px",
-            padding: "2px 10px",
-            cursor: "pointer",
-            fontSize: "11px",
-          }}
-        >
-          {mode === "live" ? "pandoc预览" : "实时预览"}
-        </button>
+        <div style={{ display: "flex", gap: "4px", alignItems: "center" }}>
+          {mode === "pandoc" && (
+            <button
+              onClick={doPandocRender}
+              disabled={loading}
+              title="刷新 pandoc 预览"
+              style={{
+                border: "1px solid var(--border-default)",
+                background: "var(--bg-surface)",
+                borderRadius: "4px",
+                padding: "2px 6px",
+                cursor: "pointer",
+                fontSize: "11px",
+                lineHeight: 1,
+              }}
+            >
+              ↻
+            </button>
+          )}
+          <button
+            onClick={() => {
+              if (mode === "live") {
+                setMode("pandoc");
+                doPandocRender();
+              } else {
+                toggleMode();
+              }
+            }}
+            disabled={loading}
+            style={{
+              border: "1px solid var(--border-default)",
+              background: "var(--bg-surface)",
+              borderRadius: "4px",
+              padding: "2px 10px",
+              cursor: "pointer",
+              fontSize: "11px",
+            }}
+          >
+            {mode === "live" ? "pandoc预览" : "实时预览"}
+          </button>
+        </div>
       </div>
       <div style={{ flex: 1, overflow: "auto", position: "relative" }}>
         {error ? (
