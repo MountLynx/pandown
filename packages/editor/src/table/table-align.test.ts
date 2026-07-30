@@ -18,18 +18,18 @@ describe("alignTable", () => {
   it("aligns a basic 3x3 table", () => {
     const result = align(["|a|b|c|", "|---|---|---|", "|1|2|3|"], 1);
     expect(result?.lines).toEqual([
-      "| a | b | c |",
+      "| a   | b   | c   |",
       "|---|---|---|",
-      "| 1 | 2 | 3 |",
+      "| 1   | 2   | 3   |",
     ]);
   });
 
   it("pads uneven cells to max width", () => {
     const result = align(["|a|longcell|c|", "|---|---|---|", "|1|2|3|"], 1);
     expect(result?.lines).toEqual([
-      "| a | longcell | c |",
-      "|---|---|---|",
-      "| 1 | 2 | 3 |",
+      "| a   | longcell | c   |",
+      "|---|--------|---|",
+      "| 1   | 2        | 3   |",
     ]);
   });
 
@@ -40,21 +40,21 @@ describe("alignTable", () => {
 
   it("preserves leading whitespace", () => {
     const result = align(["  | a | b |", "  |---|---|", "  | 1 | 2 |"], 1);
-    expect(result?.lines[0]).toBe("  | a | b |");
+    expect(result?.lines[0]).toBe("  | a   | b   |");
     expect(result?.lines[1]).toBe("  |---|---|");
-    expect(result?.lines[2]).toBe("  | 1 | 2 |");
+    expect(result?.lines[2]).toBe("  | 1   | 2   |");
   });
 
   it("handles inconsistent column count by padding", () => {
     const result = align(["|a|b|", "|---|---|", "|1|2|3|extra|"], 1);
-    expect(result?.lines[0]).toBe("| a | b |");
-    expect(result?.lines[2]).toBe("| 1 | 2 | 3 | extra |");
+    expect(result?.lines[0]).toBe("| a   | b   |     |       |");
+    expect(result?.lines[2]).toBe("| 1   | 2   | 3   | extra |");
   });
 
   it("handles empty cells", () => {
     const result = align(["|a||c|", "|---|---|---|", "|1||3|"], 1);
-    expect(result?.lines[0]).toBe("| a |   | c |");
-    expect(result?.lines[2]).toBe("| 1 |   | 3 |");
+    expect(result?.lines[0]).toBe("| a   |     | c   |");
+    expect(result?.lines[2]).toBe("| 1   |     | 3   |");
   });
 
   it("computes correct doc range", () => {

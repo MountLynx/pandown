@@ -46,23 +46,33 @@ function cursorColumn(view: EditorView): number {
 }
 
 /**
- * Enter key handler: insert new empty row after current, then realign.
+ * Enter key handler inside a table.
+ * - If the current row is empty (only pipes/spaces), let Enter propagate (exit table).
+ * - Otherwise, insert a new empty row after current, then realign.
  */
 export function handleTableEnter(view: EditorView): boolean {
   const cursorLine = view.state.doc.lineAt(view.state.selection.main.head).number;
   const block = findTableBlock(view.state.doc, cursorLine);
   if (!block || block.separatorIndex < 0) return false;
 
+  const currentLine = view.state.doc.line(cursorLine);
+
+  // Check if current row is empty (only pipes and whitespace)
+  const isEmptyRow = /^\s*\|[\s|]*\|\s*$/.test(currentLine.text) &&
+    currentLine.text.replace(/[\s|]/g, "").length < 2;
+
+  // Let Enter propagate (exit table) on an empty row
+  if (isEmptyRow) return false;
+
   // Count columns from separator row
   const sepLine = view.state.doc.line(block.startLine + block.separatorIndex);
-  const colCount = sepLine.text.split("|").length - 2; // subtract leading/trailing empty
+  const colCount = sepLine.text.split("|").length - 2;
 
   // Build empty row with correct column count
   const emptyCells = Array(colCount).fill("");
   const emptyRow = `| ${emptyCells.join(" | ")} |`;
 
   // Insert after current line
-  const currentLine = view.state.doc.line(cursorLine);
   view.dispatch({
     changes: { from: currentLine.to, insert: "\n" + emptyRow },
     selection: { anchor: currentLine.to + 1 + emptyRow.length },

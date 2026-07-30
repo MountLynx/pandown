@@ -80,20 +80,39 @@ export function alignTable(doc: Text, block: TableBlock): AlignedTable {
 
   // Build formatted rows
   const formatted: string[] = [];
+
+  // Compute max width per column across ALL rows (including separator)
+  const maxCols = Math.max(...parsed.map((c) => c.length));
+  const colWidths: number[] = Array(maxCols).fill(0);
+  for (let r = 0; r < parsed.length; r++) {
+    const cells = parsed[r];
+    for (let c = 0; c < cells.length; c++) {
+      const w = isSep[r] ? cellWidth(cells[c]) : cells[c].length;
+      colWidths[c] = Math.max(colWidths[c], w);
+    }
+  }
+  // Ensure min column width of 3 for tables with a separator
+  if (isSep.some(Boolean)) {
+    for (let c = 0; c < maxCols; c++) colWidths[c] = Math.max(colWidths[c], 3);
+  }
+
+  // Pad all rows to same column count
+  for (const cells of parsed) {
+    while (cells.length < maxCols) cells.push("");
+  }
+
   for (let r = 0; r < parsed.length; r++) {
     const cells = parsed[r];
     if (isSep[r]) {
       const parts: string[] = [];
-      for (const cell of cells) {
-        const w = cellWidth(cell);
-        parts.push(padSeparatorCell(cell, w));
+      for (let c = 0; c < cells.length; c++) {
+        parts.push(padSeparatorCell(cells[c], colWidths[c]));
       }
       formatted.push(`${ws[r]}|${parts.join("|")}|`);
     } else {
       const parts: string[] = [];
-      for (const cell of cells) {
-        // Empty cells get at least one space so they render visibly
-        parts.push(cell || " ");
+      for (let c = 0; c < cells.length; c++) {
+        parts.push((cells[c] || "").padEnd(colWidths[c]));
       }
       formatted.push(`${ws[r]}| ${parts.join(" | ")} |`);
     }
