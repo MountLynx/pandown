@@ -1,19 +1,7 @@
 import { Decoration } from "@codemirror/view";
-import type { EditorState } from "@codemirror/state";
 import type { Renderer } from "../renderers.ts";
 
-export const headingRenderer: Renderer = {
-  nodeType: "ATXHeading1",
-  scope: "block",
-  decorate(node, state) {
-    const line = state.doc.lineAt(node.from);
-    const hashEnd = line.text.match(/^#+\s*/)?.[0].length ?? 0;
-    return [
-      Decoration.line({ class: "cm-pandown-heading" }).range(line.from),
-      Decoration.replace({}).range(line.from, line.from + hashEnd),
-    ];
-  },
-};
+const M = "cm-pandown-marker";
 
 function createHeadingRenderer(level: number): Renderer {
   const nodeType = `ATXHeading${level}` as const;
@@ -25,12 +13,13 @@ function createHeadingRenderer(level: number): Renderer {
       const hashEnd = line.text.match(/^#+\s*/)?.[0].length ?? 0;
       return [
         Decoration.line({ class: "cm-pandown-heading" }).range(line.from),
-        Decoration.replace({}).range(line.from, line.from + hashEnd),
+        Decoration.mark({ class: M }).range(line.from, line.from + hashEnd),
       ];
     },
   };
 }
 
+export const headingRenderer = createHeadingRenderer(1);
 export const heading2Renderer = createHeadingRenderer(2);
 export const heading3Renderer = createHeadingRenderer(3);
 export const heading4Renderer = createHeadingRenderer(4);
@@ -45,7 +34,7 @@ export const blockquoteRenderer: Renderer = {
     const gtEnd = line.text.match(/^>\s?/)?.[0].length ?? 0;
     return [
       Decoration.line({ class: "cm-pandown-blockquote" }).range(line.from),
-      Decoration.replace({}).range(line.from, line.from + gtEnd),
+      Decoration.mark({ class: M }).range(line.from, line.from + gtEnd),
     ];
   },
 };

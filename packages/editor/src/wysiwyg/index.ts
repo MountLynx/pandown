@@ -1,4 +1,4 @@
-export { wysiwygExtension, type WysiwygConfig } from "./engine.ts";
+export { wysiwygExtension } from "./engine.ts";
 export {
   emphasisRenderer,
   strongRenderer,

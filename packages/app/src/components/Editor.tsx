@@ -1,7 +1,7 @@
 import { useRef, useEffect, useState, useCallback } from "react";
 import { EditorView } from "@codemirror/view";
 import { EditorState } from "@codemirror/state";
-import { pandownEditor, setWysiwygEnabled } from "@pandown/editor";
+import { pandownEditor } from "@pandown/editor";
 import {
   pandownEditorReactBridge,
   usePandownEditor,
@@ -131,12 +131,8 @@ export function Editor({ initialDoc = "", onHeadingsChange, onFilePathChange, ed
   }, [view, filePath, notifyFilePath]);
 
   const toggleMode = useCallback(() => {
-    setMode((prev) => {
-      const next = prev === "wysiwyg" ? "split" : "wysiwyg";
-      if (view) setWysiwygEnabled(view, next === "wysiwyg");
-      return next;
-    });
-  }, [view]);
+    setMode((prev) => (prev === "wysiwyg" ? "split" : "wysiwyg"));
+  }, []);
 
   // Create editor
   useEffect(() => {
@@ -146,7 +142,7 @@ export function Editor({ initialDoc = "", onHeadingsChange, onFilePathChange, ed
       state: EditorState.create({
         doc: initialDoc || "# Untitled\n\nStart writing…\n",
         extensions: [
-          pandownEditor({ enableInlineCollapse: true }),
+          pandownEditor(),
           pandownEditorReactBridge,
           EditorView.updateListener.of((update) => {
             if (update.docChanged || update.viewportChanged) {

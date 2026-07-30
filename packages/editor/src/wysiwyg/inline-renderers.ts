@@ -1,17 +1,21 @@
 import { Decoration } from "@codemirror/view";
 import type { Renderer } from "../renderers.ts";
 
+/** Faded marker class for syntax delimiters (GhostWrite style) */
+const M = "cm-pandown-marker";
+
+function mrk(from: number, to: number, cls?: string) {
+  return Decoration.mark({ class: [M, cls].filter(Boolean).join(" ") }).range(from, to);
+}
+
 export const emphasisRenderer: Renderer = {
   nodeType: "Emphasis",
   scope: "inline",
   decorate(node) {
     return [
-      Decoration.mark({ class: "cm-pandown-emphasis" }).range(
-        node.from,
-        node.to,
-      ),
-      Decoration.replace({}).range(node.from, node.from + 1), // opening *
-      Decoration.replace({}).range(node.to - 1, node.to), // closing *
+      mrk(node.from, node.from + 1),            // opening *
+      Decoration.mark({ class: "cm-pandown-emphasis" }).range(node.from + 1, node.to - 1),
+      mrk(node.to - 1, node.to),                // closing *
     ];
   },
 };
@@ -21,12 +25,9 @@ export const strongRenderer: Renderer = {
   scope: "inline",
   decorate(node) {
     return [
-      Decoration.mark({ class: "cm-pandown-strong" }).range(
-        node.from,
-        node.to,
-      ),
-      Decoration.replace({}).range(node.from, node.from + 2), // opening **
-      Decoration.replace({}).range(node.to - 2, node.to), // closing **
+      mrk(node.from, node.from + 2),            // opening **
+      Decoration.mark({ class: "cm-pandown-strong" }).range(node.from + 2, node.to - 2),
+      mrk(node.to - 2, node.to),                // closing **
     ];
   },
 };
@@ -36,12 +37,9 @@ export const strikethroughRenderer: Renderer = {
   scope: "inline",
   decorate(node) {
     return [
-      Decoration.mark({ class: "cm-pandown-strikethrough" }).range(
-        node.from,
-        node.to,
-      ),
-      Decoration.replace({}).range(node.from, node.from + 2), // opening ~~
-      Decoration.replace({}).range(node.to - 2, node.to), // closing ~~
+      mrk(node.from, node.from + 2),            // opening ~~
+      Decoration.mark({ class: "cm-pandown-strikethrough" }).range(node.from + 2, node.to - 2),
+      mrk(node.to - 2, node.to),                // closing ~~
     ];
   },
 };
@@ -51,12 +49,9 @@ export const inlineCodeRenderer: Renderer = {
   scope: "inline",
   decorate(node) {
     return [
-      Decoration.mark({ class: "cm-pandown-inline-code" }).range(
-        node.from,
-        node.to,
-      ),
-      Decoration.replace({}).range(node.from, node.from + 1), // opening `
-      Decoration.replace({}).range(node.to - 1, node.to), // closing `
+      mrk(node.from, node.from + 1),            // opening `
+      Decoration.mark({ class: "cm-pandown-inline-code" }).range(node.from + 1, node.to - 1),
+      mrk(node.to - 1, node.to),                // closing `
     ];
   },
 };
@@ -66,25 +61,9 @@ export const superscriptRenderer: Renderer = {
   scope: "inline",
   decorate(node) {
     return [
-      Decoration.mark({ class: "cm-pandown-superscript" }).range(
-        node.from,
-        node.to,
-      ),
-      Decoration.replace({}).range(node.from, node.from + 1), // opening ^
-      Decoration.replace({}).range(node.to - 1, node.to), // closing ^
-    ];
-  },
-};
-
-export const linkRenderer: Renderer = {
-  nodeType: "Link",
-  scope: "inline",
-  decorate(node) {
-    return [
-      Decoration.mark({ class: "cm-pandown-link" }).range(
-        node.from,
-        node.to,
-      ),
+      mrk(node.from, node.from + 1),            // opening ^
+      Decoration.mark({ class: "cm-pandown-superscript" }).range(node.from + 1, node.to - 1),
+      mrk(node.to - 1, node.to),                // closing ^
     ];
   },
 };
@@ -94,12 +73,19 @@ export const subscriptRenderer: Renderer = {
   scope: "inline",
   decorate(node) {
     return [
-      Decoration.mark({ class: "cm-pandown-subscript" }).range(
-        node.from,
-        node.to,
-      ),
-      Decoration.replace({}).range(node.from, node.from + 1), // opening ~
-      Decoration.replace({}).range(node.to - 1, node.to), // closing ~
+      mrk(node.from, node.from + 1),            // opening ~
+      Decoration.mark({ class: "cm-pandown-subscript" }).range(node.from + 1, node.to - 1),
+      mrk(node.to - 1, node.to),                // closing ~
+    ];
+  },
+};
+
+export const linkRenderer: Renderer = {
+  nodeType: "Link",
+  scope: "inline",
+  decorate(node) {
+    return [
+      Decoration.mark({ class: "cm-pandown-link" }).range(node.from, node.to),
     ];
   },
 };

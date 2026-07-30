@@ -14,7 +14,7 @@ function makeView(doc: string) {
     state: EditorState.create({
       doc,
       extensions: [
-        pandownEditor({ enableInlineCollapse: true }),
+        pandownEditor(),
         pandownEditorReactBridge,
       ],
     }),

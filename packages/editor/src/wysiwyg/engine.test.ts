@@ -17,7 +17,7 @@ function createView(doc: string) {
       doc,
       extensions: [
         markdown({ extensions: [GFM, pandownExtensions] }),
-        wysiwygExtension({ enableInlineCollapse: true }),
+        wysiwygExtension(),
       ],
     }),
   });
