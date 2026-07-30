@@ -2,15 +2,15 @@ import { useEffect, useRef, useState, useCallback } from "react";
 import type { EditorState } from "@codemirror/state";
 import { invoke } from "@tauri-apps/api/core";
 import { renderPreview } from "@pandown/editor";
+import { previewCss } from "../styles/preview-css.ts";
 
 export type PreviewMode = "live" | "pandoc";
 
 interface PreviewPaneProps {
   state: EditorState;
-  css?: string;
 }
 
-export function PreviewPane({ state, css }: PreviewPaneProps) {
+export function PreviewPane({ state }: PreviewPaneProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const shadowRootRef = useRef<ShadowRoot | null>(null);
   const [mode, setMode] = useState<PreviewMode>("live");
@@ -38,14 +38,14 @@ export function PreviewPane({ state, css }: PreviewPaneProps) {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       try {
-        writePreview(renderPreview(state, css));
+        writePreview(renderPreview(state, previewCss));
         setError(null);
       } catch (e) {
         setError(String(e));
       }
     }, 80);
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
-  }, [state, css, mode, writePreview]);
+  }, [state, mode, writePreview]);
 
   // Pandoc mode: manual only — invoked by button click
   const doPandocRender = useCallback(async () => {
@@ -53,7 +53,7 @@ export function PreviewPane({ state, css }: PreviewPaneProps) {
     try {
       const result = await invoke<string>("pandoc_to_html", {
         markdown: state.doc.toString(),
-        css: css ?? null,
+        css: previewCss,
       });
       writePreview(result);
       setError(null);
@@ -61,7 +61,7 @@ export function PreviewPane({ state, css }: PreviewPaneProps) {
       setError(String(e));
     }
     setLoading(false);
-  }, [state, css, writePreview]);
+  }, [state, writePreview]);
 
   const toggleMode = useCallback(() => {
     setMode((m) => (m === "live" ? "pandoc" : "live"));
