@@ -61,9 +61,9 @@ export const superscriptRenderer: Renderer = {
   scope: "inline",
   decorate(node) {
     return [
-      mrk(node.from, node.from + 1),            // opening ^
+      mrk(node.from, node.from + 1, "cm-pandown-superscript"),   // opening ^ with size
       Decoration.mark({ class: "cm-pandown-superscript" }).range(node.from + 1, node.to - 1),
-      mrk(node.to - 1, node.to),                // closing ^
+      mrk(node.to - 1, node.to, "cm-pandown-superscript"),       // closing ^ with size
     ];
   },
 };
@@ -73,9 +73,9 @@ export const subscriptRenderer: Renderer = {
   scope: "inline",
   decorate(node) {
     return [
-      mrk(node.from, node.from + 1),            // opening ~
+      mrk(node.from, node.from + 1, "cm-pandown-subscript"),     // opening ~ with size
       Decoration.mark({ class: "cm-pandown-subscript" }).range(node.from + 1, node.to - 1),
-      mrk(node.to - 1, node.to),                // closing ~
+      mrk(node.to - 1, node.to, "cm-pandown-subscript"),         // closing ~ with size
     ];
   },
 };
