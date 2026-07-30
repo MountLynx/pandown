@@ -81,6 +81,8 @@ export function pandownEditor(config: PandownEditorConfig = {}): Extension {
     citations ? citationDecorationExtension : [],
     keymap.of([
       { key: "Enter", run: handleTableEnter },
+      // Tab inserts literal tab character (prevent browser focus-traversal)
+      { key: "Tab", run: (view) => { const sel = view.state.selection.main; view.dispatch({ changes: { from: sel.from, to: sel.to, insert: "\t" }, selection: { anchor: sel.from + 1 } }); return true; } },
     ]),
   ];
 }
