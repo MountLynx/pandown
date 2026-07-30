@@ -12,6 +12,7 @@ import { citationDecorationExtension } from "./citation.ts";
 import { formattingPlugin } from "./commands/index.ts";
 import { registerRenderer } from "./renderers.ts";
 import { tablePlugin } from "./table/plugin.ts";
+import { mathHoverPlugin } from "./math/math-hover.ts";
 import { handleTableEnter, handleTableTab } from "./table/table-commands.ts";
 import {
   emphasisRenderer,
@@ -76,6 +77,7 @@ export function pandownEditor(config: PandownEditorConfig = {}): Extension {
     codeFolding(),
     pandownPlugins([formattingPlugin, tablePlugin, ...plugins]),
     wysiwygExtension(),
+    mathHoverPlugin,
     citations ? citationDecorationExtension : [],
     keymap.of([
       { key: "Enter", run: handleTableEnter },

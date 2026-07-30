@@ -58,5 +58,8 @@ export {
   isAutoAlignEnabled,
 } from "./table/index.ts";
 
+// Math
+export { mathHoverPlugin, findMathRanges } from "./math/index.ts";
+
 // Main editor factory
 export { pandownEditor, type PandownEditorConfig } from "./editor.ts";
