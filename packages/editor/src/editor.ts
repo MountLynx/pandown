@@ -2,6 +2,7 @@ import { markdown } from "@codemirror/lang-markdown";
 import { codeFolding } from "@codemirror/language";
 import { type Extension } from "@codemirror/state";
 import { keymap } from "@codemirror/view";
+import { syntaxTree } from "@codemirror/language";
 import { GFM } from "@lezer/markdown";
 import { pandownExtensions } from "@pandown/grammar";
 import { type PandownPlugin, pandownPlugins } from "./plugin.ts";
@@ -13,7 +14,7 @@ import { formattingPlugin } from "./commands/index.ts";
 import { registerRenderer } from "./renderers.ts";
 import { tablePlugin } from "./table/plugin.ts";
 import { mathHoverPlugin } from "./math/math-hover.ts";
-import { handleTableEnter } from "./table/table-commands.ts";
+import { handleTableEnter, handleTableTab } from "./table/table-commands.ts";
 import {
   emphasisRenderer,
   strongRenderer,
@@ -81,8 +82,28 @@ export function pandownEditor(config: PandownEditorConfig = {}): Extension {
     citations ? citationDecorationExtension : [],
     keymap.of([
       { key: "Enter", run: handleTableEnter },
-      // Tab inserts literal tab character (prevent browser focus-traversal)
-      { key: "Tab", run: (view) => { const sel = view.state.selection.main; view.dispatch({ changes: { from: sel.from, to: sel.to, insert: "\t" }, selection: { anchor: sel.from + 1 } }); return true; } },
+      // Tab: context-aware — table → next cell, code/list → 2 spaces, else → tab
+      { key: "Tab", run: (view) => {
+        const pos = view.state.selection.main.from;
+        const tree = syntaxTree(view.state);
+        let node = tree.resolve(pos, -1);
+        let ctx = "";
+        while (node) {
+          const n = node.name;
+          if (n.startsWith("Table") || n === "Table") ctx = "table";
+          else if (n === "FencedCode" || n === "CodeBlock") ctx = "code";
+          else if (n === "BulletList" || n === "OrderedList" || n === "ListItem") ctx = "list";
+          node = node.parent as any;
+        }
+        if (ctx === "table") return handleTableTab(view);
+        if (ctx === "code" || ctx === "list") {
+          const { from, to } = view.state.selection.main;
+          view.dispatch({ changes: { from, to, insert: "  " }, selection: { anchor: from + 2 } });
+          return true;
+        }
+        view.dispatch({ changes: { from: pos, insert: "\t" } });
+        return true;
+      } },
     ]),
   ];
 }
