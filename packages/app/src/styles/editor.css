@@ -477,14 +477,14 @@ html, body {
 .cm-pandown-superscript { vertical-align: super; font-size: 0.8em; }
 .cm-pandown-subscript { vertical-align: sub; font-size: 0.8em; }
 .cm-pandown-citation {
-  color: #5cb85c;
-  border-bottom: 1.5px dashed #5cb85c;
+  color: var(--accent);
+  border-bottom: 1.5px dashed var(--accent);
 }
 .cm-pandown-heading .cm-pandown-marker { opacity: 0.20; }
 .cm-pandown-heading { font-weight: 700; color: var(--text-heading); }
 .cm-pandown-blockquote .cm-pandown-marker { opacity: 0.20; }
 .cm-pandown-blockquote {
-  color: var(--text-body);
+  color: #5cb85c;
 }
 .cm-pandown-link { color: var(--accent); text-decoration: underline; cursor: pointer; }
 

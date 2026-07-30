@@ -28,7 +28,7 @@ const highlightStyle = HighlightStyle.define([
   { tag: t.list, color: "#333333" },
 
   // Quotes
-  { tag: t.quote, color: "#555555", fontStyle: "italic" },
+  { tag: t.quote, color: "#5cb85c", fontStyle: "italic" },
 
   // Pandoc extensions
   {
