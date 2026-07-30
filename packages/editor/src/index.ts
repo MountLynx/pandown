@@ -48,5 +48,15 @@ export { pandownHighlightStyle } from "./highlight.ts";
 // Commands
 export { formattingPlugin } from "./commands/index.ts";
 
+// Table
+export { tablePlugin } from "./table/plugin.ts";
+export {
+  handleTableEnter,
+  handleTableTab,
+  handleTablePaste,
+  setAutoAlignEnabled,
+  isAutoAlignEnabled,
+} from "./table/index.ts";
+
 // Main editor factory
 export { pandownEditor, type PandownEditorConfig } from "./editor.ts";

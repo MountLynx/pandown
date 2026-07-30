@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { setAutoAlignEnabled } from "@pandown/editor";
 
 interface SettingsPanelProps {
   onClose: () => void;
@@ -53,6 +54,18 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
             <SettingsRow
               label="行号显示"
               control={<input type="checkbox" style={{ accentColor: "var(--accent)" }} />}
+            />
+            <SettingsRow
+              label="编辑时自动对齐表格"
+              hint="编辑表格内容后自动重新对齐"
+              control={
+                <input
+                  type="checkbox"
+                  defaultChecked={false}
+                  onChange={(e) => setAutoAlignEnabled(e.target.checked)}
+                  style={{ accentColor: "var(--accent)" }}
+                />
+              }
             />
           </SettingsSection>
 

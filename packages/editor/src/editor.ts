@@ -1,6 +1,7 @@
 import { markdown } from "@codemirror/lang-markdown";
 import { codeFolding } from "@codemirror/language";
 import { type Extension } from "@codemirror/state";
+import { keymap } from "@codemirror/view";
 import { GFM } from "@lezer/markdown";
 import { pandownExtensions } from "@pandown/grammar";
 import { type PandownPlugin, pandownPlugins } from "./plugin.ts";
@@ -10,6 +11,8 @@ import { wysiwygExtension } from "./wysiwyg/index.ts";
 import { citationDecorationExtension } from "./citation.ts";
 import { formattingPlugin } from "./commands/index.ts";
 import { registerRenderer } from "./renderers.ts";
+import { tablePlugin } from "./table/plugin.ts";
+import { handleTableEnter, handleTableTab } from "./table/table-commands.ts";
 import {
   emphasisRenderer,
   strongRenderer,
@@ -71,8 +74,12 @@ export function pandownEditor(config: PandownEditorConfig = {}): Extension {
     pandownHighlightStyle,
     pandownTheme,
     codeFolding(),
-    pandownPlugins([formattingPlugin, ...plugins]),
+    pandownPlugins([formattingPlugin, tablePlugin, ...plugins]),
     wysiwygExtension(),
     citations ? citationDecorationExtension : [],
+    keymap.of([
+      { key: "Enter", run: handleTableEnter },
+      { key: "Tab", run: handleTableTab },
+    ]),
   ];
 }

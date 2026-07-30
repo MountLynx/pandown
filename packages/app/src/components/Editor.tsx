@@ -1,7 +1,7 @@
 import { useRef, useEffect, useState, useCallback } from "react";
 import { EditorView } from "@codemirror/view";
 import { EditorState } from "@codemirror/state";
-import { pandownEditor } from "@pandown/editor";
+import { pandownEditor, setAutoAlignEnabled } from "@pandown/editor";
 import {
   pandownEditorReactBridge,
   usePandownEditor,
@@ -137,6 +137,7 @@ export function Editor({ initialDoc = "", onHeadingsChange, onFilePathChange, ed
   // Create editor
   useEffect(() => {
     if (!containerRef.current) return;
+    setAutoAlignEnabled(false); // default off
     const v = new EditorView({
       parent: containerRef.current,
       state: EditorState.create({

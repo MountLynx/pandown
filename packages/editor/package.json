@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": { "types": "./src/index.ts", "default": "./src/index.ts" }
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
   },
   "scripts": {
     "test": "vitest run --environment jsdom",
@@ -23,8 +26,9 @@
     "@pandown/grammar": "workspace:*"
   },
   "devDependencies": {
-    "typescript": "~5.7.0",
+    "@types/node": "^26.1.2",
     "jsdom": "^25.0.0",
+    "typescript": "~5.7.0",
     "vitest": "^2.1.0"
   }
 }
