@@ -29,7 +29,8 @@ describe("renderPreview", () => {
 
   it("renders a code block", () => {
     const html = render("```js\nconst x = 1\n```");
-    expect(html).toContain("<pre><code>");
+    expect(html).toContain("<pre><code");
+    expect(html).toContain("language-js");
     expect(html).toContain("const x = 1");
   });
 
@@ -45,5 +46,31 @@ describe("renderPreview", () => {
     expect(html).toMatch(/^<!DOCTYPE html>/);
     expect(html).toContain("<body>");
     expect(html).toContain("</body>");
+  });
+
+  it("renders ^superscript^", () => {
+    const html = render("x^2^ + y^2^");
+    expect(html).toContain("<sup>2</sup>");
+  });
+
+  it("renders ~subscript~", () => {
+    const html = render("H~2~O");
+    expect(html).toContain("<sub>2</sub>");
+  });
+
+  it("renders [@citation]", () => {
+    const html = render("see [@smith2020]");
+    expect(html).toContain('<span class="citation">');
+    expect(html).toContain("[@smith2020]");
+  });
+
+  it("renders $inline math$", () => {
+    const html = render("$E = mc^2$");
+    expect(html).toContain('class="math inline"');
+  });
+
+  it("renders $$display math$$", () => {
+    const html = render("$$\\int x^2 dx$$");
+    expect(html).toContain('class="math display"');
   });
 });

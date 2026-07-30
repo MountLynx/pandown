@@ -24,10 +24,12 @@
     "@lezer/highlight": "^1.2.0",
     "@lezer/markdown": "^1.4.0",
     "@pandown/grammar": "workspace:*",
-    "katex": "^0.18.1"
+    "katex": "^0.18.1",
+    "markdown-it": "^14.3.0"
   },
   "devDependencies": {
     "@types/katex": "^0.16.8",
+    "@types/markdown-it": "^14.1.2",
     "@types/node": "^26.1.2",
     "jsdom": "^25.0.0",
     "typescript": "~5.7.0",
