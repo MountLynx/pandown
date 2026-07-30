@@ -106,13 +106,20 @@ export function alignTable(doc: Text, block: TableBlock): AlignedTable {
     const parts: string[] = [];
     for (let c = 0; c < cells.length; c++) {
       if (isSep[r]) {
-        parts.push(padSeparatorCell(cells[c], colWidths[c]));
+        // Separator: no spaces around cells, but dash count = width + 2
+        // to match data cells which have ` content ` (space on each side)
+        parts.push(padSeparatorCell(cells[c], colWidths[c] + 2));
       } else {
         parts.push((cells[c] || "").padEnd(colWidths[c]));
       }
     }
-    // All rows use the same "| col | col |" spacing
-    formatted.push(`${ws[r]}| ${parts.join(" | ")} |`);
+    // Separator: |------|  (no spaces, standard GFM)
+    // Data:      | col   |  (with spaces)
+    formatted.push(
+      isSep[r]
+        ? `${ws[r]}|${parts.join("|")}|`
+        : `${ws[r]}| ${parts.join(" | ")} |`,
+    );
   }
 
   const firstLine = doc.line(block.startLine);
