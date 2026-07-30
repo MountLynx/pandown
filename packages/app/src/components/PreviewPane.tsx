@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import type { EditorState } from "@codemirror/state";
 import { invoke } from "@tauri-apps/api/core";
 import { renderPreview } from "@pandown/editor";
@@ -15,17 +15,27 @@ export function PreviewPane({ state, css }: PreviewPaneProps) {
   const [html, setHtml] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const lastHtmlRef = useRef("");
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Live mode: synchronous tree-walk render on every state change
+  // Live mode: debounced render with HTML dedup to avoid iframe flash
   useEffect(() => {
     if (mode !== "live") return;
-    try {
-      const result = renderPreview(state, css);
-      setHtml(result);
-      setError(null);
-    } catch (e) {
-      setError(String(e));
-    }
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      try {
+        const result = renderPreview(state, css);
+        // Only update if HTML actually changed (prevents iframe reload flash)
+        if (result !== lastHtmlRef.current) {
+          lastHtmlRef.current = result;
+          setHtml(result);
+        }
+        setError(null);
+      } catch (e) {
+        setError(String(e));
+      }
+    }, 80);
+    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
   }, [state, css, mode]);
 
   // Pandoc mode: manual only — invoked by button click
