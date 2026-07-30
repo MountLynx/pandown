@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useState, useCallback } from "react";
 import type { EditorState } from "@codemirror/state";
 import { invoke } from "@tauri-apps/api/core";
 import { renderPreview } from "@pandown/editor";
@@ -11,12 +11,10 @@ interface PreviewPaneProps {
 }
 
 export function PreviewPane({ state, css }: PreviewPaneProps) {
-  const iframeRef = useRef<HTMLIFrameElement>(null);
   const [mode, setMode] = useState<PreviewMode>("live");
   const [html, setHtml] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // Live mode: synchronous tree-walk render on every state change
   useEffect(() => {
@@ -30,7 +28,7 @@ export function PreviewPane({ state, css }: PreviewPaneProps) {
     }
   }, [state, css, mode]);
 
-  // Pandoc mode: debounced invoke
+  // Pandoc mode: manual only — invoked by button click
   const doPandocRender = useCallback(async () => {
     setLoading(true);
     try {
@@ -45,15 +43,6 @@ export function PreviewPane({ state, css }: PreviewPaneProps) {
     }
     setLoading(false);
   }, [state, css]);
-
-  useEffect(() => {
-    if (mode !== "pandoc") return;
-    if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(doPandocRender, 800);
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
-  }, [doPandocRender, mode]);
 
   const toggleMode = useCallback(() => {
     setMode((m) => (m === "live" ? "pandoc" : "live"));
@@ -132,7 +121,6 @@ export function PreviewPane({ state, css }: PreviewPaneProps) {
           </div>
         ) : (
           <iframe
-            ref={iframeRef}
             srcDoc={html}
             style={{ width: "100%", height: "100%", border: "none" }}
             sandbox="allow-scripts"
