@@ -13,7 +13,7 @@ import { formattingPlugin } from "./commands/index.ts";
 import { registerRenderer } from "./renderers.ts";
 import { tablePlugin } from "./table/plugin.ts";
 import { mathHoverPlugin } from "./math/math-hover.ts";
-import { handleTableEnter, handleTableTab } from "./table/table-commands.ts";
+import { handleTableEnter } from "./table/table-commands.ts";
 import {
   emphasisRenderer,
   strongRenderer,
@@ -81,7 +81,6 @@ export function pandownEditor(config: PandownEditorConfig = {}): Extension {
     citations ? citationDecorationExtension : [],
     keymap.of([
       { key: "Enter", run: handleTableEnter },
-      { key: "Tab", run: handleTableTab },
     ]),
   ];
 }

@@ -57,13 +57,13 @@ export function handleTableEnter(view: EditorView): boolean {
 
   const currentLine = view.state.doc.line(cursorLine);
 
-  // Empty row at end of table → replace with blank line (exit table)
+  // Empty row at end of table → replace with blank line + extra newline (exit table with gap)
   const isEmptyRow = /^\s*\|[\s|]*\|\s*$/.test(currentLine.text) &&
     currentLine.text.replace(/[\s|]/g, "").length < 2;
   if (isEmptyRow) {
     view.dispatch({
-      changes: { from: currentLine.from, to: currentLine.to, insert: "" },
-      selection: { anchor: currentLine.from },
+      changes: { from: currentLine.from, to: currentLine.to, insert: "\n" },
+      selection: { anchor: currentLine.from + 1 },
     });
     return true;
   }
