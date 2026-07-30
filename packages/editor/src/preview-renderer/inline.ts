@@ -66,6 +66,8 @@ const INLINE_TAGS: Record<string, InlineTag> = {
   Link: { open: "<a href=\"\">", close: "</a>", skipStart: 0, skipEnd: 0 },
   Autolink: { open: "<a href=\"\">", close: "</a>", skipStart: 0, skipEnd: 0 },
   Image: { open: "<img src=\"\" alt=\"\">", close: "", skipStart: 0, skipEnd: 0 },
+  HardBreak: { open: "<br>\n", close: "", skipStart: 0, skipEnd: 0 },
+  SoftBreak: { open: " ", close: "", skipStart: 0, skipEnd: 0 },
 };
 
 function inlineTag(name: string): InlineTag | undefined {

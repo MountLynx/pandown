@@ -1,74 +1,176 @@
 /* ── Pandown Preview / Export Shared Styles ──────────── */
-/* Used by both the live preview renderer and pandoc --css export. */
+/* Aligned with pandoc's default HTML5 output (styles.html + default.html5).
+   Used by both the live preview renderer and pandoc --css export. */
 
-body {
-  font-family: "Noto Sans SC Variable", "Noto Sans SC", "Noto Sans CJK SC", sans-serif;
-  font-size: 16px;
-  line-height: 1.65;
-  color: #333;
-  max-width: 780px;
-  margin: 0 auto;
-  padding: 24px;
-  word-wrap: break-word;
+html {
+  color: #1a1a1a;
+  background-color: #fdfdfd;
 }
 
-h1 { font-size: 2em; font-weight: 700; margin-top: 1.5em; margin-bottom: 0.5em; }
-h2 { font-size: 1.5em; font-weight: 700; margin-top: 1.2em; margin-bottom: 0.4em; }
-h3 { font-size: 1.25em; font-weight: 700; margin-top: 1em; margin-bottom: 0.3em; }
-h4 { font-size: 1.1em; font-weight: 700; }
-h5 { font-size: 1em; font-weight: 700; }
-h6 { font-size: 0.9em; font-weight: 700; }
+body {
+  font-family: "Noto Sans SC Variable", "Noto Sans SC", "Noto Sans CJK SC",
+               "Segoe UI", sans-serif;
+  font-size: 16px;
+  line-height: 1.65;
+  color: #1a1a1a;
+  max-width: 780px;
+  margin: 0 auto;
+  padding: 24px 50px;
+  hyphens: auto;
+  overflow-wrap: break-word;
+  text-rendering: optimizeLegibility;
+  font-kerning: normal;
+}
 
-p { margin: 0.8em 0; }
+@media (max-width: 600px) {
+  body {
+    font-size: 0.9em;
+    padding: 12px;
+  }
+  h1 { font-size: 1.8em; }
+}
+
+@media print {
+  html { background-color: white; }
+  body { background-color: transparent; color: black; }
+  p, h2, h3 { orphans: 3; widows: 3; }
+  h2, h3, h4 { page-break-after: avoid; }
+}
+
+/* ── Headings ─────────────────────────────────────── */
+
+h1, h2, h3, h4, h5, h6 {
+  margin-top: 1.4em;
+  font-weight: 700;
+}
+h1 { font-size: 2em; }
+h2 { font-size: 1.5em; }
+h3 { font-size: 1.25em; }
+h4 { font-size: 1.1em; }
+h5 { font-size: 1em; font-style: italic; }
+h6 { font-size: 0.9em; font-weight: normal; }
+
+/* ── Paragraphs ───────────────────────────────────── */
+
+p { margin: 1em 0; }
 strong { font-weight: 700; }
 em { font-style: italic; }
 del { text-decoration: line-through; }
 
-code {
-  font-family: "JetBrains Mono", "Menlo", monospace;
-  font-size: 0.9em;
-  background: #f5f5f5;
-  padding: 2px 6px;
-  border-radius: 3px;
-}
-pre {
-  background: #f5f5f5;
-  padding: 12px 16px;
-  border-radius: 4px;
-  overflow-x: auto;
-}
-pre code { background: none; padding: 0; border-radius: 0; }
+/* ── Links ─────────────────────────────────────────── */
 
 a { color: #1a6fb5; text-decoration: underline; }
 a:hover { text-decoration: none; }
 
+/* ── Images ────────────────────────────────────────── */
+
 img { max-width: 100%; }
+svg { height: auto; max-width: 100%; }
+
+/* ── Code ──────────────────────────────────────────── */
+
+code {
+  font-family: "JetBrains Mono", Menlo, Monaco, Consolas, "Lucida Console", monospace;
+  font-size: 85%;
+  background: #f5f5f5;
+  padding: 0.2em 0.4em;
+  border-radius: 3px;
+  hyphens: manual;
+}
+pre {
+  margin: 1em 0;
+  background: #f5f5f5;
+  padding: 1em;
+  overflow-x: auto;
+  border-radius: 4px;
+}
+pre code {
+  padding: 0;
+  overflow: visible;
+  overflow-wrap: normal;
+  background: none;
+  border-radius: 0;
+}
+
+/* ── Blockquotes ──────────────────────────────────── */
 
 blockquote {
-  margin: 1em 0;
-  padding-left: 16px;
-  border-left: 3px solid #ddd;
-  color: #555;
+  margin: 1em 0 1em 1.7em;
+  padding-left: 1em;
+  border-left: 2px solid #e6e6e6;
+  color: #606060;
   font-style: italic;
 }
 
-ul, ol { margin: 0.5em 0; padding-left: 2em; }
-li { margin: 0.2em 0; }
+/* ── Lists ─────────────────────────────────────────── */
 
-hr { border: none; border-top: 1px solid #ddd; margin: 1.5em 0; }
-
-table { border-collapse: collapse; width: 100%; margin: 1em 0; }
-th, td {
-  border: 1px solid #ddd;
-  padding: 8px 12px;
-  text-align: left;
+ul, ol {
+  padding-left: 1.7em;
+  margin-top: 1em;
 }
-th { background: #f5f5f5; font-weight: 600; }
+li { margin: 0.2em 0; }
+li > ul, li > ol { margin-top: 0; }
+
+/* ── Horizontal Rules ─────────────────────────────── */
+
+hr {
+  border: none;
+  border-top: 1px solid #1a1a1a;
+  height: 1px;
+  margin: 1em 0;
+}
+
+/* ── Tables ────────────────────────────────────────── */
+
+table {
+  margin: 1em 0;
+  border-collapse: collapse;
+  width: 100%;
+  overflow-x: auto;
+  display: block;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+tbody {
+  border-top: 1px solid #1a1a1a;
+  border-bottom: 1px solid #1a1a1a;
+}
+th {
+  border-top: 1px solid #1a1a1a;
+  padding: 0.25em 0.5em;
+  font-weight: 600;
+}
+td {
+  padding: 0.125em 0.5em 0.25em;
+}
+
+/* ── Superscript / Subscript ──────────────────────── */
 
 sup { font-size: 0.8em; vertical-align: super; }
 sub { font-size: 0.8em; vertical-align: sub; }
 
+/* ── Citation ──────────────────────────────────────── */
+
 .citation { color: #1a6fb5; border-bottom: 1px dashed #1a6fb5; }
 
+/* ── Math ──────────────────────────────────────────── */
+
 .math { overflow-x: auto; }
-.math.display { display: block; text-align: center; margin: 1em 0; }
+.display.math {
+  display: block;
+  text-align: center;
+  margin: 0.5rem auto;
+}
+
+/* ── Pandoc Extras ─────────────────────────────────── */
+
+span.smallcaps { font-variant: small-caps; }
+div.columns { display: flex; gap: 1.5em; }
+div.column { flex: auto; }
+div.hanging-indent { margin-left: 1.5em; text-indent: -1.5em; }
+ul.task-list[class] { list-style: none; }
+ul.task-list li input[type="checkbox"] {
+  font-size: inherit;
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1.6em;
+  vertical-align: middle;
+}
