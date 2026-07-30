@@ -11,32 +11,43 @@ interface PreviewPaneProps {
 }
 
 export function PreviewPane({ state, css }: PreviewPaneProps) {
+  const iframeRef = useRef<HTMLIFrameElement>(null);
   const [mode, setMode] = useState<PreviewMode>("live");
-  const [html, setHtml] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const lastHtmlRef = useRef("");
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Live mode: debounced render with HTML dedup to avoid iframe flash
+  /** Write HTML to iframe contentDocument without reloading the iframe. */
+  const writeIframe = useCallback((html: string) => {
+    const iframe = iframeRef.current;
+    if (!iframe) return;
+    try {
+      const doc = iframe.contentDocument || iframe.contentWindow?.document;
+      if (doc) {
+        doc.open();
+        doc.write(html);
+        doc.close();
+      }
+    } catch {
+      // fallback: srcdoc (causes flash but better than blank)
+      iframe.srcdoc = html;
+    }
+  }, []);
+
+  // Live mode: debounced render, write directly to iframe DOM
   useEffect(() => {
     if (mode !== "live") return;
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       try {
-        const result = renderPreview(state, css);
-        // Only update if HTML actually changed (prevents iframe reload flash)
-        if (result !== lastHtmlRef.current) {
-          lastHtmlRef.current = result;
-          setHtml(result);
-        }
+        writeIframe(renderPreview(state, css));
         setError(null);
       } catch (e) {
         setError(String(e));
       }
     }, 80);
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
-  }, [state, css, mode]);
+  }, [state, css, mode, writeIframe]);
 
   // Pandoc mode: manual only — invoked by button click
   const doPandocRender = useCallback(async () => {
@@ -46,13 +57,13 @@ export function PreviewPane({ state, css }: PreviewPaneProps) {
         markdown: state.doc.toString(),
         css: css ?? null,
       });
-      setHtml(result);
+      writeIframe(result);
       setError(null);
     } catch (e) {
       setError(String(e));
     }
     setLoading(false);
-  }, [state, css]);
+  }, [state, css, writeIframe]);
 
   const toggleMode = useCallback(() => {
     setMode((m) => (m === "live" ? "pandoc" : "live"));
@@ -131,9 +142,10 @@ export function PreviewPane({ state, css }: PreviewPaneProps) {
           </div>
         ) : (
           <iframe
-            srcDoc={html}
+            ref={iframeRef}
             style={{ width: "100%", height: "100%", border: "none" }}
             sandbox="allow-scripts"
+            title="preview"
           />
         )}
       </div>
