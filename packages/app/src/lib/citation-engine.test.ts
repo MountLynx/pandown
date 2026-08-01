@@ -65,8 +65,23 @@ describe("CitationEngine", () => {
       "lib.bib",
       "@article{jones2019,\n author={Jones, Kate},\n title={T2},\n year={2019}}",
     );
-    const entries = engine.getEntries();
-    expect(entries.map((entry) => entry.key)).toEqual(["jones2019"]);
+    // getEntries reflects the current record; the registry must not retain smith2020.
+    expect(engine.getEntries().map((entry) => entry.key)).toEqual(["jones2019"]);
+    expect(engine.getCitationDetail(["smith2020"])).toBeUndefined();
+    expect(engine.renderCitation([{ id: "smith2020" }])).toBeNull();
+  });
+
+  it("restores the registry after a detail lookup", async () => {
+    const engine = new CitationEngine(chicagoStyle, enLocale);
+    await engine.init();
+    await engine.loadDatabase(
+      "lib.bib",
+      "@article{smith2020,\n author={Smith, John},\n title={T1},\n year={2020}}\n\n@article{jones2019,\n author={Jones, Kate},\n title={T2},\n year={2019}}",
+    );
+    const detail = engine.getCitationDetail(["smith2020"]);
+    expect(detail).toBeTruthy();
+    // The registry must still know jones2019 after the temporary shrink.
+    expect(engine.renderCitation([{ id: "jones2019" }])).not.toBeNull();
   });
 });
 
