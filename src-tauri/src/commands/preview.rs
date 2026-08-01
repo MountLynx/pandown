@@ -1,6 +1,48 @@
 use std::io::Write;
 use std::process::{Command, Stdio};
 
+/// 在 dir 中查找 <style_name>.csl；先精确匹配，再大小写不敏感扫描文件主干。
+fn find_csl_in_dir(dir: &std::path::Path, style_name: &str) -> Option<std::path::PathBuf> {
+    let entries: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .collect();
+    // 精确匹配：文件名与 <style_name>.csl 字符串完全一致
+    // （不能用 is_file() 判断，Windows 文件系统大小写不敏感会让错误大小写命中）
+    let exact_name = format!("{}.csl", style_name);
+    if let Some(path) = entries.iter().find(|path| {
+        path.is_file()
+            && path.file_name().and_then(|name| name.to_str()) == Some(exact_name.as_str())
+    }) {
+        return Some(path.clone());
+    }
+    // 大小写不敏感：文件主干小写相同
+    let lower = style_name.to_lowercase();
+    entries.into_iter().find(|path| {
+        path.is_file()
+            && path
+                .file_stem()
+                .and_then(|stem| stem.to_str())
+                .map(|stem| stem.to_lowercase() == lower)
+                .unwrap_or(false)
+    })
+}
+
+/// 把完整父样式写入 cache_dir/<style_name>.csl，返回路径。
+fn write_csl_cache_to(
+    cache_dir: &std::path::Path,
+    style_name: &str,
+    content: &str,
+) -> Result<std::path::PathBuf, String> {
+    std::fs::create_dir_all(cache_dir)
+        .map_err(|e| format!("Failed to create csl cache dir: {}", e))?;
+    let path = cache_dir.join(format!("{}.csl", style_name));
+    std::fs::write(&path, content)
+        .map_err(|e| format!("Failed to write csl cache file: {}", e))?;
+    Ok(path)
+}
+
 #[tauri::command]
 pub fn pandoc_to_html(
     markdown: String,
@@ -9,6 +51,7 @@ pub fn pandoc_to_html(
     csl: Option<String>,
 ) -> Result<String, String> {
     let mut cmd = Command::new("pandoc");
+    crate::commands::suppress_console(&mut cmd);
     cmd.args([
         "-f", "markdown+superscript+subscript",
         "-t", "html5",
@@ -71,6 +114,17 @@ pub fn pandoc_to_html(
 }
 
 #[tauri::command]
+pub fn write_temp_csl(content: String) -> Result<String, String> {
+    let tmp_dir = std::env::temp_dir().join("pandown");
+    std::fs::create_dir_all(&tmp_dir)
+        .map_err(|e| format!("Failed to create temp dir: {}", e))?;
+    let path = tmp_dir.join("csl-resolved.csl");
+    std::fs::write(&path, &content)
+        .map_err(|e| format!("Failed to write temp csl: {}", e))?;
+    Ok(path.to_string_lossy().to_string())
+}
+
+#[tauri::command]
 pub fn pandoc_to_html_default(markdown: String) -> Result<String, String> {
     let default_css = r#"
 body {
@@ -117,4 +171,73 @@ sup { font-size: 0.8em; vertical-align: super; }
 sub { font-size: 0.8em; vertical-align: sub; }
 "#;
     pandoc_to_html(markdown, Some(default_css.to_string()), None, None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    fn temp_dir(tag: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "pandown-csl-test-{}-{}",
+            tag,
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn finds_exact_csl_in_dir() {
+        let dir = temp_dir("exact");
+        fs::write(dir.join("elsevier-harvard.csl"), "<style/>").unwrap();
+        assert_eq!(
+            find_csl_in_dir(&dir, "elsevier-harvard"),
+            Some(dir.join("elsevier-harvard.csl"))
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn matches_style_name_case_insensitively() {
+        let dir = temp_dir("case");
+        fs::write(dir.join("Elsevier-Harvard.CSL"), "<style/>").unwrap();
+        assert_eq!(
+            find_csl_in_dir(&dir, "elsevier-harvard"),
+            Some(dir.join("Elsevier-Harvard.CSL"))
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn returns_none_when_style_absent() {
+        let dir = temp_dir("absent");
+        fs::write(dir.join("other.csl"), "<style/>").unwrap();
+        assert_eq!(find_csl_in_dir(&dir, "elsevier-harvard"), None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn returns_none_when_dir_missing() {
+        let dir = temp_dir("nodir");
+        assert_eq!(find_csl_in_dir(&dir.join("nope"), "elsevier-harvard"), None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn writes_and_overwrites_csl_cache_file() {
+        let dir = temp_dir("write");
+        let path =
+            write_csl_cache_to(&dir, "elsevier-harvard", "<style/>FULL</style>").unwrap();
+        assert_eq!(path, dir.join("elsevier-harvard.csl"));
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "<style/>FULL</style>"
+        );
+        write_csl_cache_to(&dir, "elsevier-harvard", "v2").unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "v2");
+        let _ = fs::remove_dir_all(&dir);
+    }
 }
