@@ -110,6 +110,13 @@ export class CitationEngine {
   async loadDatabase(filePath: string, content: string): Promise<void> {
     try {
       const record = await loadCitationDatabase(filePath, content);
+      // Remove stale keys if this path was loaded before (the file may have been edited).
+      const previous = this.databases.get(filePath);
+      if (previous) {
+        for (const key of Object.keys(previous.cslData)) {
+          delete this.items[key];
+        }
+      }
       this.databases.set(filePath, record);
       for (const [key, item] of Object.entries(record.cslData)) {
         this.items[key] = item;
@@ -160,6 +167,8 @@ export class CitationEngine {
         .join("\n");
     } catch {
       return undefined;
+    } finally {
+      this.engine?.updateItems(Object.keys(this.items));
     }
   };
 

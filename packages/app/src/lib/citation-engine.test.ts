@@ -52,6 +52,22 @@ describe("CitationEngine", () => {
     expect(detail).toBeTruthy();
     expect(detail).toContain("Smith");
   });
+
+  it("replaces stale keys when the same database path is reloaded", async () => {
+    const engine = new CitationEngine(chicagoStyle, enLocale);
+    await engine.init();
+    await engine.loadDatabase(
+      "lib.bib",
+      "@article{smith2020,\n author={Smith, John},\n title={T1},\n year={2020}}",
+    );
+    // Reload the same path with a different entry set (entry removed by the user).
+    await engine.loadDatabase(
+      "lib.bib",
+      "@article{jones2019,\n author={Jones, Kate},\n title={T2},\n year={2019}}",
+    );
+    const entries = engine.getEntries();
+    expect(entries.map((entry) => entry.key)).toEqual(["jones2019"]);
+  });
 });
 
 describe("resolveDependentStyle", () => {
