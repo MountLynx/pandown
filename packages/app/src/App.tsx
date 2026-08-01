@@ -2,10 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Extension } from "@codemirror/state";
 import { citationHover } from "@pandown/editor";
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { CustomTitleBar } from "./components/CustomTitleBar.tsx";
 import { Outline } from "./components/Outline.tsx";
 import { Editor, type EditorHandle } from "./components/Editor.tsx";
 import { SettingsPanel } from "./components/SettingsPanel.tsx";
+import {
+  UnsavedDialog,
+  type CloseChoice,
+} from "./components/UnsavedDialog.tsx";
 import {
   SidebarRail,
   type SidebarPanel,
@@ -19,6 +24,16 @@ import {
   saveStoredCitationSettings,
   type CitationSettings,
 } from "./lib/citation-settings.ts";
+import {
+  defaultFileSettings,
+  getStoredFileSettings,
+  getStoredLastOpenedPath,
+  saveStoredFileSettings,
+  setStoredLastOpenedPath,
+  type FileSettings,
+} from "./lib/file-settings.ts";
+import { matchShortcut } from "./lib/shortcuts.ts";
+import { parseLaunchAction } from "./lib/windows.ts";
 import type { CitationEntry } from "./lib/citation-types.ts";
 import chicagoCitationStyle from "./assets/citation/chicago-author-date.csl?raw";
 import enUsCitationLocale from "./assets/citation/locales-en-US.xml?raw";
@@ -46,6 +61,17 @@ export function App() {
   >([]);
   const [reloadKey, setReloadKey] = useState(0);
   const [citationLoading, setCitationLoading] = useState(false);
+  const [fileSettings, setFileSettings] = useState<FileSettings>(
+    defaultFileSettings,
+  );
+  // Startup: what document should this window show? null = still resolving.
+  const [startupDoc, setStartupDoc] = useState<{
+    doc: string;
+    filePath: string | null;
+  } | null>(null);
+  const [showUnsaved, setShowUnsaved] = useState(false);
+  const dirtyRef = useRef(false);
+  const allowCloseRef = useRef(false);
   const [resolvedCsl, setResolvedCsl] = useState<{
     rawPath: string;
     stylesDir: string;
@@ -175,6 +201,47 @@ export function App() {
     await editorRef.current?.saveFile();
   }, []);
 
+  const handleNew = useCallback(() => {
+    editorRef.current?.newDocument();
+  }, []);
+
+  // Dirty state is kept in a ref (reported by Editor via a stable callback) so
+  // the close guard reads the latest value at close-request time.
+  const handleDirtyChange = useCallback((dirty: boolean) => {
+    dirtyRef.current = dirty;
+  }, []);
+
+  const finishClose = useCallback(async () => {
+    allowCloseRef.current = true;
+    // Persist "last closed file" before the window actually closes.
+    const path = editorRef.current?.getFilePath?.() ?? null;
+    if (path) {
+      await setStoredLastOpenedPath(path).catch(() => {});
+    }
+    await getCurrentWindow().close();
+  }, []);
+
+  const handleCloseChoice = useCallback(
+    async (choice: CloseChoice) => {
+      setShowUnsaved(false);
+      if (choice === "cancel") return;
+      if (choice === "save") {
+        const ok = await editorRef.current?.saveFile();
+        if (!ok) return;
+      }
+      await finishClose();
+    },
+    [finishClose],
+  );
+
+  const requestClose = useCallback(async () => {
+    if (!dirtyRef.current) {
+      await finishClose();
+      return;
+    }
+    setShowUnsaved(true);
+  }, [finishClose]);
+
   const handleExport = useCallback(() => {
     editorRef.current?.exportDoc();
   }, []);
@@ -209,10 +276,100 @@ export function App() {
     }, RELOAD_DEBOUNCE_MS);
   }, []);
 
+  const handleSaveFileSettings = useCallback((settings: FileSettings) => {
+    setFileSettings(settings);
+    saveStoredFileSettings(settings).catch((error) => {
+      console.error("[file] failed to save settings", error);
+    });
+  }, []);
+
   // Clear a pending settings-save timer on unmount.
   useEffect(() => {
     return () => {
       if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current);
+    };
+  }, []);
+
+  // Window close guard: intercept all close paths (✕ / Alt+F4 / Ctrl+W / menu).
+  useEffect(() => {
+    let unlisten: (() => void) | null = null;
+    getCurrentWindow()
+      .onCloseRequested(async (e) => {
+        if (allowCloseRef.current) return; // already approved — let it close
+        e.preventDefault();
+        await requestClose();
+      })
+      .then((fn) => {
+        unlisten = fn;
+      });
+    return () => {
+      unlisten?.();
+    };
+  }, [requestClose]);
+
+  // App-level shortcuts: Ctrl/Cmd+S/O/N/W.
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      const action = matchShortcut(e);
+      if (!action) return;
+      e.preventDefault();
+      if (action === "save") editorRef.current?.saveFile();
+      else if (action === "open") editorRef.current?.openFile();
+      else if (action === "new") editorRef.current?.newDocument();
+      else requestClose();
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [requestClose]);
+
+  // Load file settings (autosave config) on mount.
+  useEffect(() => {
+    let cancelled = false;
+    getStoredFileSettings().then((settings) => {
+      if (!cancelled) setFileSettings(settings);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Startup dispatch: ?action=open loads a path directly; the main window
+  // restores the last opened file; anything else starts with a fresh doc.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { action, path: launchPath } = parseLaunchAction(
+        window.location.search,
+      );
+      const isMain = getCurrentWindow().label === "main";
+      let doc = "";
+      let filePath: string | null = null;
+      if (action === "open" && launchPath) {
+        const content = await invoke<string>("read_file", {
+          path: launchPath,
+        }).catch(() => "");
+        if (content) {
+          doc = content;
+          filePath = launchPath;
+        }
+      } else if (!action && isMain) {
+        const lastPath = await getStoredLastOpenedPath();
+        if (lastPath) {
+          const content = await invoke<string>("read_file", {
+            path: lastPath,
+          }).catch(() => "");
+          if (content) {
+            doc = content;
+            filePath = lastPath;
+          } else {
+            await setStoredLastOpenedPath(null).catch(() => {});
+          }
+        }
+      }
+      if (!cancelled) setStartupDoc({ doc, filePath });
+    })();
+    return () => {
+      cancelled = true;
     };
   }, []);
 
@@ -230,12 +387,13 @@ export function App() {
     {
       label: "文件",
       items: [
+        { label: "新建", shortcut: "Ctrl+N", action: handleNew },
         { label: "打开文件", shortcut: "Ctrl+O", action: handleOpen },
         { label: "保存", shortcut: "Ctrl+S", action: handleSave },
         { separator: true, label: "" },
         { label: "导出文档…", action: handleExport },
         { separator: true, label: "" },
-        { label: "关闭", shortcut: "Ctrl+W" },
+        { label: "关闭", shortcut: "Ctrl+W", action: () => requestClose() },
       ],
     },
     {
@@ -306,27 +464,37 @@ export function App() {
           />
         )}
         <div className="pandown-editor-container">
-          <Editor
-            onHeadingsChange={setHeadings}
-            onFilePathChange={setFilename}
-            onDocChange={setDocText}
-            extensions={hoverExtension}
-            citationRenderer={citationRenderer}
-            bibliographyPath={
-              citationEnabled ? citationSettings.bibliographyPath : undefined
-            }
-            cslPath={
-              citationEnabled ? effectiveCslPath : undefined
-            }
-            editorRef={editorRef as any}
-          />
+          {startupDoc ? (
+            <Editor
+              onHeadingsChange={setHeadings}
+              onFilePathChange={setFilename}
+              onDocChange={setDocText}
+              onDirtyChange={handleDirtyChange}
+              initialDoc={startupDoc.doc}
+              initialFilePath={startupDoc.filePath}
+              autosaveEnabled={fileSettings.autosaveEnabled}
+              autosaveIntervalSec={fileSettings.autosaveIntervalSec}
+              extensions={hoverExtension}
+              citationRenderer={citationRenderer}
+              bibliographyPath={
+                citationEnabled ? citationSettings.bibliographyPath : undefined
+              }
+              cslPath={
+                citationEnabled ? effectiveCslPath : undefined
+              }
+              editorRef={editorRef as any}
+            />
+          ) : null}
         </div>
       </div>
+      {showUnsaved && <UnsavedDialog onChoose={handleCloseChoice} />}
       {showSettings && (
         <SettingsPanel
           onClose={() => setShowSettings(false)}
           citationSettings={citationSettings}
           onSaveCitationSettings={handleSaveCitationSettings}
+          fileSettings={fileSettings}
+          onSaveFileSettings={handleSaveFileSettings}
         />
       )}
     </div>

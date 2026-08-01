@@ -2,11 +2,17 @@ import { type ReactNode } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { setAutoAlignEnabled } from "@pandown/editor";
 import type { CitationSettings } from "../lib/citation-settings.ts";
+import {
+  AUTOSAVE_INTERVALS_SEC,
+  type FileSettings,
+} from "../lib/file-settings.ts";
 
 interface SettingsPanelProps {
   onClose: () => void;
   citationSettings: CitationSettings;
   onSaveCitationSettings: (settings: CitationSettings) => void;
+  fileSettings: FileSettings;
+  onSaveFileSettings: (settings: FileSettings) => void;
 }
 
 function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
@@ -30,7 +36,7 @@ function SettingsRow({ label, hint, control }: { label: string; hint?: string; c
   );
 }
 
-export function SettingsPanel({ onClose, citationSettings, onSaveCitationSettings }: SettingsPanelProps) {
+export function SettingsPanel({ onClose, citationSettings, onSaveCitationSettings, fileSettings, onSaveFileSettings }: SettingsPanelProps) {
   return (
     <div className="pandown-settings-overlay" onClick={onClose}>
       <div className="pandown-settings-panel" onClick={(e) => e.stopPropagation()}>
@@ -69,6 +75,51 @@ export function SettingsPanel({ onClose, citationSettings, onSaveCitationSetting
                   onChange={(e) => setAutoAlignEnabled(e.target.checked)}
                   style={{ accentColor: "var(--accent)" }}
                 />
+              }
+            />
+          </SettingsSection>
+
+          <SettingsSection title="文件">
+            <SettingsRow
+              label="自动保存"
+              hint="定时保存已命名的文档；未命名文档不自动保存"
+              control={
+                <label>
+                  <input
+                    type="checkbox"
+                    aria-label="自动保存"
+                    checked={fileSettings.autosaveEnabled}
+                    onChange={(e) =>
+                      onSaveFileSettings({
+                        ...fileSettings,
+                        autosaveEnabled: e.target.checked,
+                      })
+                    }
+                    style={{ accentColor: "var(--accent)" }}
+                  />
+                </label>
+              }
+            />
+            <SettingsRow
+              label="自动保存间隔"
+              control={
+                <select
+                  value={fileSettings.autosaveIntervalSec}
+                  disabled={!fileSettings.autosaveEnabled}
+                  onChange={(e) =>
+                    onSaveFileSettings({
+                      ...fileSettings,
+                      autosaveIntervalSec: Number(e.target.value),
+                    })
+                  }
+                  style={{ padding: "4px 8px", border: "1px solid var(--border-default)", borderRadius: 4, fontSize: 12 }}
+                >
+                  {AUTOSAVE_INTERVALS_SEC.map((sec) => (
+                    <option key={sec} value={sec}>
+                      {sec >= 60 ? `${sec / 60} 分钟` : `${sec} 秒`}
+                    </option>
+                  ))}
+                </select>
               }
             />
           </SettingsSection>

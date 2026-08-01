@@ -1,7 +1,7 @@
 {
   "identifier": "default",
   "description": "Default capability set for Pandown",
-  "windows": ["main"],
+  "windows": ["*"],
   "permissions": [
     "core:default",
     "core:window:default",
@@ -12,6 +12,7 @@
     "core:window:allow-is-maximized",
     "core:window:allow-close",
     "core:window:allow-set-focus",
+    "core:webview:allow-create-webview-window",
     "dialog:default",
     "store:default",
     "log:default",
