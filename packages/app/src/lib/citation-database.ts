@@ -68,6 +68,13 @@ async function loadBibLaTeX(
     processUnknown: true,
   });
   const bib = await parser.parseAsync();
+  if (bib.errors?.length || bib.warnings?.length) {
+    console.warn("[citation] bib parse warnings/errors", {
+      filePath: path,
+      errors: bib.errors,
+      warnings: bib.warnings,
+    });
+  }
   // useEntryKeys keeps the real citekey — avoids the v2 numeric-key remap pitfall.
   const exporter = new CSLExporter(bib.entries, false, { useEntryKeys: true });
   const cslOutput = exporter.parse() as Record<string, CSLItem>;

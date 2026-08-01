@@ -10,10 +10,12 @@ import { RangeSetBuilder } from "@codemirror/state";
 
 /**
  * Pandoc citation pattern: [@key], [-@key], [@a; @b], [@key, p.42], -@key
- * Same pattern as md-cite / markra citation systems.
+ * Same pattern as md-cite / markra citation systems, plus a word-boundary
+ * guard on the bare `@key` branch so `user@example.com` is not a citation
+ * (the `@` must not be preceded by a word character).
  */
 export const CITATION_PATTERN =
-  /\[-?@[A-Za-z][\w:.\-+]*(?:\s*;\s*-?@[A-Za-z][\w:.\-+]*)*[^\]]*\]|-?@[A-Za-z][\w:.\-+]*/g;
+  /\[-?@[A-Za-z][\w:.\-+]*(?:\s*;\s*-?@[A-Za-z][\w:.\-+]*)*[^\]]*\]|(?<![\w@])-?@[A-Za-z][\w:.\-+]*/g;
 
 function parseCitekeysFromMatch(matchText: string): string[] {
   const inner = matchText.startsWith("[") ? matchText.slice(1, -1) : matchText;

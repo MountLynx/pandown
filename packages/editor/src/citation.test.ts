@@ -30,4 +30,15 @@ describe("extractCitekeys", () => {
       "smith2020",
     ]);
   });
+
+  it("does not treat @ inside a word as a citation", () => {
+    expect(extractCitekeys("contact user@example.com")).toEqual([]);
+  });
+
+  it("still extracts bare citations after a non-word character", () => {
+    expect(extractCitekeys("see (@smith2020) and -@jones2019")).toEqual([
+      "smith2020",
+      "jones2019",
+    ]);
+  });
 });
