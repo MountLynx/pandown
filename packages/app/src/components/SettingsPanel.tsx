@@ -182,6 +182,41 @@ export function SettingsPanel({ onClose, citationSettings, onSaveCitationSetting
                 </div>
               }
             />
+            <SettingsRow
+              label="CSL 样式目录"
+              hint="可选。指向含完整样式文件的目录（如 Zotero 的 styles 目录），优先于自动拉取；留空则使用缓存/网络。"
+              control={
+                <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  <input
+                    type="text"
+                    value={citationSettings.stylesDir}
+                    onChange={(e) =>
+                      onSaveCitationSettings({
+                        ...citationSettings,
+                        stylesDir: e.target.value,
+                      })
+                    }
+                    placeholder="(留空 = 缓存/网络)"
+                    style={{ flex: 1, padding: "4px 8px", border: "1px solid var(--border-default)", borderRadius: 4, fontSize: 12 }}
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const path = await open({ directory: true });
+                      if (typeof path === "string") {
+                        onSaveCitationSettings({
+                          ...citationSettings,
+                          stylesDir: path,
+                        });
+                      }
+                    }}
+                    style={{ padding: "4px 10px", border: "1px solid var(--border-default)", borderRadius: 4, background: "var(--bg-surface)", fontSize: 12, cursor: "pointer" }}
+                  >
+                    选择目录
+                  </button>
+                </div>
+              }
+            />
           </SettingsSection>
 
           <SettingsSection title="关于">
