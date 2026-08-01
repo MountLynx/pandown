@@ -403,6 +403,24 @@ html, body {
   color: var(--text-heading);
 }
 
+.pandown-citation-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 5px;
+  padding: 4px;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text-secondary);
+  transition: background 0.1s ease, color 0.1s ease;
+}
+
+.pandown-citation-refresh:hover {
+  background: var(--bg-hover);
+  color: var(--text-heading);
+}
+
 .pandown-citation-controls {
   display: flex;
   flex-direction: column;

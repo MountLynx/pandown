@@ -255,6 +255,7 @@ export function App() {
             activeDatabase={citationDatabases[0]?.path ?? ""}
             documentContent={docText}
             onInsert={handleInsertCitation}
+            onRefresh={() => setReloadKey((key) => key + 1)}
           />
         )}
         <div className="pandown-editor-container">

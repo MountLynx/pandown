@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { BookOpen, FileText, Search } from "lucide-react";
+import { BookOpen, FileText, RefreshCw, Search } from "lucide-react";
 import { extractCitekeys } from "@pandown/editor";
 import type { CitationEntry } from "../lib/citation-types.ts";
 
@@ -11,6 +11,7 @@ export type CitationPanelProps = {
   activeDatabase: string;
   documentContent?: string;
   onInsert: (citekey: string, locator: string) => void;
+  onRefresh?: () => void;
   onSelectDatabase?: (path: string) => void;
 };
 
@@ -108,6 +109,7 @@ export function CitationPanel({
   activeDatabase,
   documentContent = "",
   onInsert,
+  onRefresh,
   onSelectDatabase,
 }: CitationPanelProps) {
   const [query, setQuery] = useState("");
@@ -162,6 +164,15 @@ export function CitationPanel({
             引用
           </button>
         </div>
+        <button
+          type="button"
+          className="pandown-citation-refresh"
+          title="重新加载文献库"
+          aria-label="重新加载文献库"
+          onClick={onRefresh}
+        >
+          <RefreshCw size={14} />
+        </button>
       </header>
 
       <div className="pandown-citation-controls">

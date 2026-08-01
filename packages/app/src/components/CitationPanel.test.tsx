@@ -25,16 +25,18 @@ const entries: CitationEntry[] = [
 
 function renderPanel(props: Partial<Parameters<typeof CitationPanel>[0]> = {}) {
   const onInsert = vi.fn();
+  const onRefresh = vi.fn();
   render(
     <CitationPanel
       entries={entries}
       databases={[{ path: "lib.bib", name: "lib.bib" }]}
       activeDatabase="lib.bib"
       onInsert={onInsert}
+      onRefresh={onRefresh}
       {...props}
     />,
   );
-  return { onInsert };
+  return { onInsert, onRefresh };
 }
 
 describe("CitationPanel", () => {
@@ -102,5 +104,11 @@ describe("CitationPanel", () => {
     expect(container!.innerHTML).toContain("<b>Bold</b>");
     expect(container!.innerHTML).not.toContain("<img");
     expect(container!.innerHTML).not.toContain("onerror");
+  });
+
+  it("fires onRefresh when the refresh button is clicked", () => {
+    const { onRefresh } = renderPanel();
+    fireEvent.click(screen.getByLabelText("重新加载文献库"));
+    expect(onRefresh).toHaveBeenCalledTimes(1);
   });
 });
