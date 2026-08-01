@@ -1,16 +1,24 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import type { EditorState } from "@codemirror/state";
 import { invoke } from "@tauri-apps/api/core";
-import { renderPreview } from "@pandown/editor";
+import { renderPreview, type CitationRenderer } from "@pandown/editor";
 import { previewCss } from "../styles/preview-css.ts";
 
 export type PreviewMode = "live" | "pandoc";
 
 interface PreviewPaneProps {
   state: EditorState;
+  citationRenderer?: CitationRenderer | null;
+  bibliographyPath?: string;
+  cslPath?: string;
 }
 
-export function PreviewPane({ state }: PreviewPaneProps) {
+export function PreviewPane({
+  state,
+  citationRenderer,
+  bibliographyPath,
+  cslPath,
+}: PreviewPaneProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const shadowRootRef = useRef<ShadowRoot | null>(null);
   const [mode, setMode] = useState<PreviewMode>("live");
@@ -38,14 +46,14 @@ export function PreviewPane({ state }: PreviewPaneProps) {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
       try {
-        writePreview(renderPreview(state, previewCss));
+        writePreview(renderPreview(state, previewCss, citationRenderer));
         setError(null);
       } catch (e) {
         setError(String(e));
       }
     }, 80);
     return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
-  }, [state, mode, writePreview]);
+  }, [state, mode, writePreview, citationRenderer]);
 
   // Pandoc mode: manual only — invoked by button click
   const doPandocRender = useCallback(async () => {
@@ -54,6 +62,8 @@ export function PreviewPane({ state }: PreviewPaneProps) {
       const result = await invoke<string>("pandoc_to_html", {
         markdown: state.doc.toString(),
         css: previewCss,
+        bibliography: bibliographyPath || null,
+        csl: cslPath || null,
       });
       writePreview(result);
       setError(null);
@@ -61,7 +71,7 @@ export function PreviewPane({ state }: PreviewPaneProps) {
       setError(String(e));
     }
     setLoading(false);
-  }, [state, writePreview]);
+  }, [state, writePreview, bibliographyPath, cslPath]);
 
   const toggleMode = useCallback(() => {
     setMode((m) => (m === "live" ? "pandoc" : "live"));

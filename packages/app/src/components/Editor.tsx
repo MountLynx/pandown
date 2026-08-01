@@ -1,7 +1,11 @@
 import { useRef, useEffect, useState, useCallback } from "react";
 import { EditorView } from "@codemirror/view";
-import { EditorState } from "@codemirror/state";
-import { pandownEditor, setAutoAlignEnabled } from "@pandown/editor";
+import { EditorState, type Extension } from "@codemirror/state";
+import {
+  pandownEditor,
+  setAutoAlignEnabled,
+  type CitationRenderer,
+} from "@pandown/editor";
 import {
   pandownEditorReactBridge,
   usePandownEditor,
@@ -26,10 +30,25 @@ interface EditorProps {
   initialDoc?: string;
   onHeadingsChange?: (headings: { level: number; text: string; from: number }[]) => void;
   onFilePathChange?: (path: string) => void;
+  onDocChange?: (text: string) => void;
+  extensions?: Extension[];
+  citationRenderer?: CitationRenderer | null;
+  bibliographyPath?: string;
+  cslPath?: string;
   editorRef?: React.RefObject<EditorHandle | null>;
 }
 
-export function Editor({ initialDoc = "", onHeadingsChange, onFilePathChange, editorRef }: EditorProps) {
+export function Editor({
+  initialDoc = "",
+  onHeadingsChange,
+  onFilePathChange,
+  onDocChange,
+  extensions = [],
+  citationRenderer = null,
+  bibliographyPath,
+  cslPath,
+  editorRef,
+}: EditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<EditorView | null>(null);
   const [mode, setMode] = useState<"wysiwyg" | "split">("wysiwyg");
@@ -145,9 +164,13 @@ export function Editor({ initialDoc = "", onHeadingsChange, onFilePathChange, ed
         extensions: [
           pandownEditor(),
           pandownEditorReactBridge,
+          ...extensions,
           EditorView.updateListener.of((update) => {
             if (update.docChanged || update.viewportChanged) {
               extractHeadingsFromView(update.view);
+            }
+            if (update.docChanged) {
+              onDocChange?.(update.state.doc.toString());
             }
           }),
         ],
@@ -156,7 +179,7 @@ export function Editor({ initialDoc = "", onHeadingsChange, onFilePathChange, ed
     setView(v);
     extractHeadingsFromView(v);
     return () => v.destroy();
-  }, [extractHeadingsFromView]);
+  }, [extractHeadingsFromView, extensions, onDocChange]);
 
   return (
     <>
@@ -164,7 +187,12 @@ export function Editor({ initialDoc = "", onHeadingsChange, onFilePathChange, ed
         <div ref={containerRef} className="pandown-source-pane" />
         {view && mode === "split" && (
           <div className="pandown-preview-pane">
-            <PreviewPane state={view.state} />
+            <PreviewPane
+              state={view.state}
+              citationRenderer={citationRenderer}
+              bibliographyPath={bibliographyPath}
+              cslPath={cslPath}
+            />
           </div>
         )}
       </div>
@@ -185,6 +213,8 @@ export function Editor({ initialDoc = "", onHeadingsChange, onFilePathChange, ed
         markdown={activeState.doc}
         open={showExport}
         onClose={() => setShowExport(false)}
+        bibliography={bibliographyPath}
+        csl={cslPath}
       />
     </>
   );

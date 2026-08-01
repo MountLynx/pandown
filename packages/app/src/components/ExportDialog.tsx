@@ -16,9 +16,17 @@ interface ExportDialogProps {
   markdown: string;
   open: boolean;
   onClose: () => void;
+  bibliography?: string;
+  csl?: string;
 }
 
-export function ExportDialog({ markdown, open, onClose }: ExportDialogProps) {
+export function ExportDialog({
+  markdown,
+  open,
+  onClose,
+  bibliography,
+  csl,
+}: ExportDialogProps) {
   const [profiles, setProfiles] = useState<ExportProfile[]>([]);
   const [selected, setSelected] = useState<string>("");
   const [exporting, setExporting] = useState(false);
@@ -53,13 +61,15 @@ export function ExportDialog({ markdown, open, onClose }: ExportDialogProps) {
         markdown,
         profile,
         outputPath: filePath,
+        bibliography: bibliography || null,
+        csl: csl || null,
       });
       setResult(output);
     } catch (e) {
       setError(String(e));
     }
     setExporting(false);
-  }, [selected, profiles, markdown]);
+  }, [selected, profiles, markdown, bibliography, csl]);
 
   if (!open) return null;
 

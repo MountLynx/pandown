@@ -1,12 +1,32 @@
-import { useRef, useState, useCallback } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Extension } from "@codemirror/state";
+import { citationHover } from "@pandown/editor";
+import { invoke } from "@tauri-apps/api/core";
 import { CustomTitleBar } from "./components/CustomTitleBar.tsx";
 import { Outline } from "./components/Outline.tsx";
 import { Editor, type EditorHandle } from "./components/Editor.tsx";
 import { SettingsPanel } from "./components/SettingsPanel.tsx";
+import {
+  SidebarRail,
+  type SidebarPanel,
+} from "./components/SidebarRail.tsx";
+import { CitationPanel } from "./components/CitationPanel.tsx";
+import { CitationEngine } from "./lib/citation-engine.ts";
+import {
+  defaultCitationSettings,
+  getStoredCitationSettings,
+  saveStoredCitationSettings,
+  type CitationSettings,
+} from "./lib/citation-settings.ts";
+import type { CitationEntry } from "./lib/citation-types.ts";
+import chicagoCitationStyle from "./assets/citation/chicago-author-date.csl?raw";
+import enUsCitationLocale from "./assets/citation/locales-en-US.xml?raw";
 
 function insert(prefix: string, suffix = prefix): string {
   return `${prefix}文本${suffix}`;
 }
+
+const RELOAD_DEBOUNCE_MS = 400;
 
 export function App() {
   const [headings, setHeadings] = useState<
@@ -14,7 +34,90 @@ export function App() {
   >([]);
   const [showSettings, setShowSettings] = useState(false);
   const [filename, setFilename] = useState("");
+  const [activeSidebar, setActiveSidebar] = useState<SidebarPanel>("outline");
+  const [docText, setDocText] = useState("");
+  const [citationSettings, setCitationSettings] = useState<CitationSettings>(
+    defaultCitationSettings,
+  );
+  const [citationEntries, setCitationEntries] = useState<CitationEntry[]>([]);
+  const [citationDatabases, setCitationDatabases] = useState<
+    { path: string; name: string }[]
+  >([]);
+  const [reloadKey, setReloadKey] = useState(0);
   const editorRef = useRef<EditorHandle | null>(null);
+  const engineRef = useRef<CitationEngine | null>(null);
+  const reloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const citationEnabled =
+    citationSettings.enabled && !!citationSettings.bibliographyPath;
+
+  // Load / rebuild the citation engine when settings change.
+  useEffect(() => {
+    let cancelled = false;
+    let currentEngine: CitationEngine | null = null;
+
+    (async () => {
+      const settings = await getStoredCitationSettings();
+      if (cancelled) return;
+      setCitationSettings(settings);
+
+      if (!settings.enabled || !settings.bibliographyPath) {
+        engineRef.current = null;
+        setCitationEntries([]);
+        setCitationDatabases([]);
+        return;
+      }
+
+      const styleXml = settings.cslPath
+        ? await invoke<string>("read_file", { path: settings.cslPath }).catch(
+            () => chicagoCitationStyle,
+          )
+        : chicagoCitationStyle;
+      if (cancelled) return;
+
+      const engine = new CitationEngine(styleXml, enUsCitationLocale);
+      currentEngine = engine;
+      engineRef.current = engine;
+      await engine.init();
+      if (cancelled) {
+        engine.dispose();
+        return;
+      }
+
+      const content = await invoke<string>("read_file", {
+        path: settings.bibliographyPath,
+      }).catch(() => "");
+      if (cancelled) {
+        engine.dispose();
+        return;
+      }
+      if (content) {
+        await engine.loadDatabase(settings.bibliographyPath, content);
+      }
+      if (cancelled) {
+        engine.dispose();
+        return;
+      }
+
+      setCitationEntries(engine.getEntries());
+      const name =
+        settings.bibliographyPath.split(/[/\\]/).pop() ||
+        settings.bibliographyPath;
+      setCitationDatabases([{ path: settings.bibliographyPath, name }]);
+    })();
+
+    return () => {
+      cancelled = true;
+      currentEngine?.dispose();
+      engineRef.current = null;
+    };
+  }, [reloadKey]);
+
+  const hoverExtension = useMemo<Extension[]>(() => {
+    const engine = engineRef.current;
+    if (!engine) return [];
+    return [citationHover((ids) => engine.getCitationDetail(ids))];
+  }, [citationEntries, citationEnabled]);
 
   const handleInsert = useCallback((text: string) => {
     editorRef.current?.insertAtCursor(text);
@@ -30,6 +133,28 @@ export function App() {
 
   const handleExport = useCallback(() => {
     editorRef.current?.exportDoc();
+  }, []);
+
+  const handleInsertCitation = useCallback((citekey: string, locator: string) => {
+    const marker = locator.trim()
+      ? `[@${citekey}, ${locator.trim()}]`
+      : `[@${citekey}]`;
+    editorRef.current?.insertAtCursor(marker);
+  }, []);
+
+  // Save settings immediately; debounce the expensive engine rebuild so
+  // per-keystroke path edits don't tear down and rebuild the citeproc engine
+  // on every character.
+  const handleSaveCitationSettings = useCallback((settings: CitationSettings) => {
+    setCitationSettings(settings);
+    saveStoredCitationSettings(settings).catch((error) => {
+      console.error("[citation] failed to save settings", error);
+    });
+    if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current);
+    reloadTimerRef.current = setTimeout(
+      () => setReloadKey((key) => key + 1),
+      RELOAD_DEBOUNCE_MS,
+    );
   }, []);
 
   const menuGroups = [
@@ -82,11 +207,6 @@ export function App() {
     },
   ];
 
-  // Subscribe to filename changes via editor handle polling
-  const refreshFilename = useCallback(() => {
-    // filename is tracked in Editor via filePath — we refresh periodically
-  }, []);
-
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100vh", background: "var(--bg-surface)" }}>
       <CustomTitleBar
@@ -95,20 +215,48 @@ export function App() {
         onOpenSettings={() => setShowSettings(true)}
       />
       <div className="pandown-body">
-        <Outline
-          headings={headings}
-          onJumpTo={(pos) => editorRef.current?.jumpTo(pos)}
+        <SidebarRail
+          active={activeSidebar}
+          citationAvailable={citationEnabled}
+          onSelect={setActiveSidebar}
         />
+        {activeSidebar === "outline" ? (
+          <Outline
+            headings={headings}
+            onJumpTo={(pos) => editorRef.current?.jumpTo(pos)}
+          />
+        ) : (
+          <CitationPanel
+            entries={citationEntries}
+            databases={citationDatabases}
+            activeDatabase={citationDatabases[0]?.path ?? ""}
+            documentContent={docText}
+            onInsert={handleInsertCitation}
+          />
+        )}
         <div className="pandown-editor-container">
           <Editor
             onHeadingsChange={setHeadings}
             onFilePathChange={setFilename}
+            onDocChange={setDocText}
+            extensions={hoverExtension}
+            citationRenderer={
+              engineRef.current
+                ? { renderCitation: engineRef.current.renderCitation }
+                : null
+            }
+            bibliographyPath={citationSettings.bibliographyPath}
+            cslPath={citationSettings.cslPath}
             editorRef={editorRef as any}
           />
         </div>
       </div>
       {showSettings && (
-        <SettingsPanel onClose={() => setShowSettings(false)} />
+        <SettingsPanel
+          onClose={() => setShowSettings(false)}
+          citationSettings={citationSettings}
+          onSaveCitationSettings={handleSaveCitationSettings}
+        />
       )}
     </div>
   );
