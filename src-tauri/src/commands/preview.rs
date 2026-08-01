@@ -1,7 +1,9 @@
 use std::io::Write;
 use std::process::{Command, Stdio};
 
-/// 在 dir 中查找 <style_name>.csl；先精确匹配，再大小写不敏感扫描文件主干。
+use tauri::Manager;
+
+/// 在 dir 中查找 <style_name>.csl；先精确匹配，再大小写不敏感匹配完整文件名。
 fn find_csl_in_dir(dir: &std::path::Path, style_name: &str) -> Option<std::path::PathBuf> {
     let entries: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
         .ok()?
@@ -17,16 +19,20 @@ fn find_csl_in_dir(dir: &std::path::Path, style_name: &str) -> Option<std::path:
     }) {
         return Some(path.clone());
     }
-    // 大小写不敏感：文件主干小写相同
-    let lower = style_name.to_lowercase();
-    entries.into_iter().find(|path| {
-        path.is_file()
-            && path
-                .file_stem()
-                .and_then(|stem| stem.to_str())
-                .map(|stem| stem.to_lowercase() == lower)
-                .unwrap_or(false)
-    })
+    // 大小写不敏感：完整文件名（小写）等于 <style_name>.csl
+    let wanted = format!("{}.csl", style_name.to_lowercase());
+    std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .find(|path| {
+            path.is_file()
+                && path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .map(|name| name.to_lowercase() == wanted)
+                    .unwrap_or(false)
+        })
 }
 
 /// 把完整父样式写入 cache_dir/<style_name>.csl，返回路径。
@@ -113,14 +119,45 @@ pub fn pandoc_to_html(
     Ok(final_html)
 }
 
+/// 解析 appData/csl-cache 目录路径。
+fn csl_cache_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
+    app.path()
+        .app_data_dir()
+        .map(|dir| dir.join("csl-cache"))
+        .map_err(|e| format!("Failed to resolve app data dir: {}", e))
+}
+
+/// 按「用户样式目录 → appData/csl-cache」查找现成的父样式文件。
+/// 未命中返回 None；styles_dir 为 None 时跳过第一步。
 #[tauri::command]
-pub fn write_temp_csl(content: String) -> Result<String, String> {
-    let tmp_dir = std::env::temp_dir().join("pandown");
-    std::fs::create_dir_all(&tmp_dir)
-        .map_err(|e| format!("Failed to create temp dir: {}", e))?;
-    let path = tmp_dir.join("csl-resolved.csl");
-    std::fs::write(&path, &content)
-        .map_err(|e| format!("Failed to write temp csl: {}", e))?;
+pub fn locate_csl(
+    app: tauri::AppHandle,
+    style_name: String,
+    styles_dir: Option<String>,
+) -> Result<Option<String>, String> {
+    if let Some(dir) = styles_dir {
+        if let Some(path) = find_csl_in_dir(std::path::Path::new(&dir), &style_name) {
+            return Ok(Some(path.to_string_lossy().to_string()));
+        }
+    }
+    let cache = csl_cache_dir(&app)?;
+    let path = cache.join(format!("{}.csl", style_name));
+    if path.is_file() {
+        Ok(Some(path.to_string_lossy().to_string()))
+    } else {
+        Ok(None)
+    }
+}
+
+/// 把解析后的完整父样式写入 appData/csl-cache/<style_name>.csl，返回路径。
+#[tauri::command]
+pub fn write_csl_cache(
+    app: tauri::AppHandle,
+    style_name: String,
+    content: String,
+) -> Result<String, String> {
+    let cache = csl_cache_dir(&app)?;
+    let path = write_csl_cache_to(&cache, &style_name, &content)?;
     Ok(path.to_string_lossy().to_string())
 }
 
@@ -208,6 +245,14 @@ mod tests {
             find_csl_in_dir(&dir, "elsevier-harvard"),
             Some(dir.join("Elsevier-Harvard.CSL"))
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn ignores_non_csl_files_in_fallback() {
+        let dir = temp_dir("ext");
+        fs::write(dir.join("elsevier-harvard.xml"), "<style/>").unwrap();
+        assert_eq!(find_csl_in_dir(&dir, "elsevier-harvard"), None);
         let _ = fs::remove_dir_all(&dir);
     }
 
