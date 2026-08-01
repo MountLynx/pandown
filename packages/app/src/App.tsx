@@ -11,7 +11,7 @@ import {
   type SidebarPanel,
 } from "./components/SidebarRail.tsx";
 import { CitationPanel } from "./components/CitationPanel.tsx";
-import { CitationEngine } from "./lib/citation-engine.ts";
+import { CitationEngine, resolveDependentStyle } from "./lib/citation-engine.ts";
 import {
   defaultCitationSettings,
   getStoredCitationSettings,
@@ -45,12 +45,27 @@ export function App() {
   >([]);
   const [reloadKey, setReloadKey] = useState(0);
   const [citationLoading, setCitationLoading] = useState(false);
+  const [resolvedCsl, setResolvedCsl] = useState<{
+    rawPath: string;
+    resolvedPath: string;
+  } | null>(null);
   const editorRef = useRef<EditorHandle | null>(null);
   const engineRef = useRef<CitationEngine | null>(null);
   const reloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const citationEnabled =
     citationSettings.enabled && !!citationSettings.bibliographyPath;
+
+  // Zotero-downloaded CSLs may be dependent stubs (rel="independent-parent").
+  // The live engine resolves them internally; for the pandoc binary we
+  // materialize the resolved full style to a temp file and hand THAT path to
+  // pandoc — otherwise pandoc re-fetches the parent itself on every run, which
+  // is slow and network-dependent. Fall back to the raw path until resolution
+  // finishes (or when the style isn't dependent).
+  const effectiveCslPath =
+    resolvedCsl && resolvedCsl.rawPath === citationSettings.cslPath
+      ? resolvedCsl.resolvedPath
+      : citationSettings.cslPath;
 
   // Load / rebuild the citation engine when settings change.
   useEffect(() => {
@@ -66,6 +81,7 @@ export function App() {
         engineRef.current = null;
         setCitationEntries([]);
         setCitationDatabases([]);
+        setResolvedCsl(null);
         setCitationLoading(false);
         return;
       }
@@ -85,6 +101,30 @@ export function App() {
         engine.dispose();
         return;
       }
+
+      // Materialize the resolved (non-dependent) style for the pandoc path.
+      // resolveDependentStyle is cached, so this only fetches once.
+      let resolved: { rawPath: string; resolvedPath: string } | null = null;
+      if (settings.cslPath) {
+        const resolvedXml = await resolveDependentStyle(styleXml);
+        if (cancelled) {
+          engine.dispose();
+          return;
+        }
+        if (resolvedXml !== styleXml) {
+          const tempPath = await invoke<string>("write_temp_csl", {
+            content: resolvedXml,
+          }).catch(() => null);
+          if (cancelled) {
+            engine.dispose();
+            return;
+          }
+          if (tempPath) {
+            resolved = { rawPath: settings.cslPath, resolvedPath: tempPath };
+          }
+        }
+      }
+      setResolvedCsl(resolved);
 
       const content = await invoke<string>("read_file", {
         path: settings.bibliographyPath,
@@ -278,7 +318,9 @@ export function App() {
             bibliographyPath={
               citationEnabled ? citationSettings.bibliographyPath : undefined
             }
-            cslPath={citationEnabled ? citationSettings.cslPath : undefined}
+            cslPath={
+              citationEnabled ? effectiveCslPath : undefined
+            }
             editorRef={editorRef as any}
           />
         </div>

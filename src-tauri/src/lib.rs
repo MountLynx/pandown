@@ -16,6 +16,7 @@ pub fn run() {
             commands::export::default_export_profiles,
             commands::preview::pandoc_to_html,
             commands::preview::pandoc_to_html_default,
+            commands::preview::write_temp_csl,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

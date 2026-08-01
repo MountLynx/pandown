@@ -14,7 +14,9 @@ pub struct ExportProfile {
 
 #[tauri::command]
 pub fn check_pandoc() -> Result<bool, String> {
-    let output = Command::new("pandoc")
+    let mut cmd = Command::new("pandoc");
+    crate::commands::suppress_console(&mut cmd);
+    let output = cmd
         .arg("--version")
         .output()
         .map_err(|e| format!("Failed to run pandoc: {}", e))?;
@@ -40,6 +42,7 @@ pub fn export_document(
         .map_err(|e| format!("Failed to write temp file: {}", e))?;
 
     let mut cmd = Command::new("pandoc");
+    crate::commands::suppress_console(&mut cmd);
     cmd.arg(&tmp_path)
         .args(["-f", "markdown+superscript+subscript"])
         .args(["-t", &profile.format])
