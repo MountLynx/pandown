@@ -4,12 +4,14 @@ export type CitationSettings = {
   enabled: boolean;
   bibliographyPath: string;
   cslPath: string;
+  stylesDir: string;
 };
 
 export const defaultCitationSettings: CitationSettings = {
   enabled: false,
   bibliographyPath: "",
   cslPath: "",
+  stylesDir: "",
 };
 
 export function normalizeCitationSettings(value: unknown): CitationSettings {
@@ -21,6 +23,7 @@ export function normalizeCitationSettings(value: unknown): CitationSettings {
     enabled: typeof settings.enabled === "boolean" ? settings.enabled : false,
     bibliographyPath: normalizePath(settings.bibliographyPath),
     cslPath: normalizePath(settings.cslPath),
+    stylesDir: normalizePath(settings.stylesDir),
   };
 }
 

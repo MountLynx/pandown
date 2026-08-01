@@ -11,7 +11,8 @@ import {
   type SidebarPanel,
 } from "./components/SidebarRail.tsx";
 import { CitationPanel } from "./components/CitationPanel.tsx";
-import { CitationEngine, resolveDependentStyle } from "./lib/citation-engine.ts";
+import { CitationEngine } from "./lib/citation-engine.ts";
+import { resolveCsl } from "./lib/csl-resolve.ts";
 import {
   defaultCitationSettings,
   getStoredCitationSettings,
@@ -47,6 +48,7 @@ export function App() {
   const [citationLoading, setCitationLoading] = useState(false);
   const [resolvedCsl, setResolvedCsl] = useState<{
     rawPath: string;
+    stylesDir: string;
     resolvedPath: string;
   } | null>(null);
   const editorRef = useRef<EditorHandle | null>(null);
@@ -63,7 +65,9 @@ export function App() {
   // is slow and network-dependent. Fall back to the raw path until resolution
   // finishes (or when the style isn't dependent).
   const effectiveCslPath =
-    resolvedCsl && resolvedCsl.rawPath === citationSettings.cslPath
+    resolvedCsl &&
+    resolvedCsl.rawPath === citationSettings.cslPath &&
+    resolvedCsl.stylesDir === citationSettings.stylesDir
       ? resolvedCsl.resolvedPath
       : citationSettings.cslPath;
 
@@ -86,14 +90,21 @@ export function App() {
         return;
       }
 
-      const styleXml = settings.cslPath
-        ? await invoke<string>("read_file", { path: settings.cslPath }).catch(
-            () => chicagoCitationStyle,
-          )
-        : chicagoCitationStyle;
+      // 解析 CSL 一次：实时引擎用内容，pandoc 预览/导出用稳定路径
+      // （样式目录 → appData 缓存 → 网络）。
+      const cslPath = settings.cslPath;
+      let resolved: { path: string; content: string } = {
+        path: cslPath,
+        content: chicagoCitationStyle,
+      };
+      if (cslPath) {
+        resolved = await resolveCsl(cslPath, settings.stylesDir || null).catch(
+          () => ({ path: cslPath, content: chicagoCitationStyle }),
+        );
+      }
       if (cancelled) return;
 
-      const engine = new CitationEngine(styleXml, enUsCitationLocale);
+      const engine = new CitationEngine(resolved.content, enUsCitationLocale);
       currentEngine = engine;
       engineRef.current = engine;
       await engine.init();
@@ -102,29 +113,15 @@ export function App() {
         return;
       }
 
-      // Materialize the resolved (non-dependent) style for the pandoc path.
-      // resolveDependentStyle is cached, so this only fetches once.
-      let resolved: { rawPath: string; resolvedPath: string } | null = null;
-      if (settings.cslPath) {
-        const resolvedXml = await resolveDependentStyle(styleXml);
-        if (cancelled) {
-          engine.dispose();
-          return;
-        }
-        if (resolvedXml !== styleXml) {
-          const tempPath = await invoke<string>("write_temp_csl", {
-            content: resolvedXml,
-          }).catch(() => null);
-          if (cancelled) {
-            engine.dispose();
-            return;
-          }
-          if (tempPath) {
-            resolved = { rawPath: settings.cslPath, resolvedPath: tempPath };
-          }
-        }
-      }
-      setResolvedCsl(resolved);
+      setResolvedCsl(
+        resolved.path !== cslPath
+          ? {
+              rawPath: cslPath,
+              stylesDir: settings.stylesDir,
+              resolvedPath: resolved.path,
+            }
+          : null,
+      );
 
       const content = await invoke<string>("read_file", {
         path: settings.bibliographyPath,

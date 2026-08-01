@@ -76,6 +76,21 @@ describe("resolveCsl", () => {
     });
   });
 
+  it("keeps the resolved content when the cache write fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: true, text: async () => PARENT_XML }),
+    );
+    mockedInvoke.mockImplementation(async (cmd) => {
+      if (cmd === "read_file") return DEPENDENT_XML;
+      if (cmd === "locate_csl") return null;
+      if (cmd === "write_csl_cache") throw new Error("disk full");
+      throw new Error(`unexpected ${cmd}`);
+    });
+    const out = await resolveCsl("raw.csl", null);
+    expect(out).toEqual({ path: "raw.csl", content: PARENT_XML });
+  });
+
   it("falls back to the stub when the fetch fails", async () => {
     vi.stubGlobal(
       "fetch",

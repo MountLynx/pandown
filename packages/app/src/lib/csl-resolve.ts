@@ -42,8 +42,10 @@ export async function resolveCsl(
     const cachePath = await invoke<string>("write_csl_cache", {
       styleName: parent,
       content: resolved,
-    });
-    return { path: cachePath, content: resolved };
+    }).catch(() => null);
+    if (cachePath) return { path: cachePath, content: resolved };
+    // 落盘失败：内容仍可用，实时引擎用它；pandoc 回退原始路径。
+    return { path: rawPath, content: resolved };
   }
 
   // 3. 网络失败 → 回退原始 stub。
