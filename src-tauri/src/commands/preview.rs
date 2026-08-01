@@ -24,6 +24,10 @@ pub fn pandoc_to_html(
             bib,
             "--metadata=link-citations:true",
         ]);
+    } else if csl.is_some() {
+        // citeproc without a bibliography still applies for documents that
+        // embed `references:` in YAML metadata; otherwise --csl would be inert.
+        cmd.arg("--citeproc");
     }
     if let Some(ref csl_path) = csl {
         cmd.args(["--csl", csl_path]);

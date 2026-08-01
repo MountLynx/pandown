@@ -53,12 +53,6 @@ pub fn export_document(
         cmd.args(["--reference-doc", template]);
     }
 
-    if let Some(ref csl_path) = csl {
-        cmd.args(["--csl", csl_path]);
-    } else if let Some(ref profile_csl) = profile.csl {
-        cmd.args(["--csl", profile_csl]);
-    }
-
     if let Some(ref bib) = bibliography {
         cmd.args([
             "--citeproc",
@@ -66,6 +60,16 @@ pub fn export_document(
             bib,
             "--metadata=link-citations:true",
         ]);
+    } else if csl.is_some() || profile.csl.is_some() {
+        // citeproc without a bibliography still applies for documents that
+        // embed `references:` in YAML metadata; otherwise --csl would be inert.
+        cmd.arg("--citeproc");
+    }
+
+    if let Some(ref csl_path) = csl {
+        cmd.args(["--csl", csl_path]);
+    } else if let Some(ref profile_csl) = profile.csl {
+        cmd.args(["--csl", profile_csl]);
     }
 
     for opt in &profile.options {
