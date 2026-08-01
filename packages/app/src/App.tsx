@@ -264,8 +264,10 @@ export function App() {
             onDocChange={setDocText}
             extensions={hoverExtension}
             citationRenderer={citationRenderer}
-            bibliographyPath={citationSettings.bibliographyPath}
-            cslPath={citationSettings.cslPath}
+            bibliographyPath={
+              citationEnabled ? citationSettings.bibliographyPath : undefined
+            }
+            cslPath={citationEnabled ? citationSettings.cslPath : undefined}
             editorRef={editorRef as any}
           />
         </div>

@@ -68,7 +68,9 @@ td { padding: 0.125em 0.5em 0.25em; }
 
 sup { font-size: 0.8em; vertical-align: super; }
 sub { font-size: 0.8em; vertical-align: sub; }
-.citation { color: #1a6fb5; border-bottom: 1px dashed #1a6fb5; }
+.citation { color: #1a6fb5; }
+.references { margin-top: 2em; padding-top: 1em; border-top: 1px solid #e6e6e6; }
+.csl-entry { margin-bottom: 0.8em; }
 
 .math { overflow-x: auto; }
 .display.math { display: block; text-align: center; margin: 0.5rem auto; }
