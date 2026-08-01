@@ -5,15 +5,31 @@ use std::process::{Command, Stdio};
 pub fn pandoc_to_html(
     markdown: String,
     css: Option<String>,
+    bibliography: Option<String>,
+    csl: Option<String>,
 ) -> Result<String, String> {
-    let mut child = Command::new("pandoc")
-        .args([
-            "-f", "markdown+superscript+subscript",
-            "-t", "html5",
-            "--standalone",
-            "--mathjax",
-            "--quiet",
-        ])
+    let mut cmd = Command::new("pandoc");
+    cmd.args([
+        "-f", "markdown+superscript+subscript",
+        "-t", "html5",
+        "--standalone",
+        "--mathjax",
+        "--quiet",
+    ]);
+
+    if let Some(ref bib) = bibliography {
+        cmd.args([
+            "--citeproc",
+            "--bibliography",
+            bib,
+            "--metadata=link-citations:true",
+        ]);
+    }
+    if let Some(ref csl_path) = csl {
+        cmd.args(["--csl", csl_path]);
+    }
+
+    let mut child = cmd
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -96,5 +112,5 @@ img { max-width: 100%; }
 sup { font-size: 0.8em; vertical-align: super; }
 sub { font-size: 0.8em; vertical-align: sub; }
 "#;
-    pandoc_to_html(markdown, Some(default_css.to_string()))
+    pandoc_to_html(markdown, Some(default_css.to_string()), None, None)
 }

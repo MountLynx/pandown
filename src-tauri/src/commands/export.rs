@@ -27,6 +27,8 @@ pub fn export_document(
     profile: ExportProfile,
     output_path: String,
     working_dir: Option<String>,
+    bibliography: Option<String>,
+    csl: Option<String>,
 ) -> Result<String, String> {
     // Create temp file for markdown
     let tmp_dir = std::env::temp_dir().join("pandown");
@@ -51,8 +53,19 @@ pub fn export_document(
         cmd.args(["--reference-doc", template]);
     }
 
-    if let Some(ref csl) = profile.csl {
-        cmd.args(["--csl", csl]);
+    if let Some(ref csl_path) = csl {
+        cmd.args(["--csl", csl_path]);
+    } else if let Some(ref profile_csl) = profile.csl {
+        cmd.args(["--csl", profile_csl]);
+    }
+
+    if let Some(ref bib) = bibliography {
+        cmd.args([
+            "--citeproc",
+            "--bibliography",
+            bib,
+            "--metadata=link-citations:true",
+        ]);
     }
 
     for opt in &profile.options {
