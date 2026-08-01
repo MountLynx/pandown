@@ -3,14 +3,17 @@ import { EditorState } from "@codemirror/state";
 import { markdown } from "@codemirror/lang-markdown";
 import { GFM } from "@lezer/markdown";
 import { pandownExtensions } from "@pandown/grammar";
-import { renderPreview } from "./render.ts";
+import {
+  renderPreview,
+  type CitationRenderer,
+} from "./render.ts";
 
-function render(doc: string) {
+function render(doc: string, citationRenderer?: CitationRenderer) {
   const state = EditorState.create({
     doc,
     extensions: [markdown({ extensions: [GFM, pandownExtensions] })],
   });
-  return renderPreview(state);
+  return renderPreview(state, undefined, citationRenderer);
 }
 
 describe("renderPreview", () => {
@@ -72,5 +75,43 @@ describe("renderPreview", () => {
   it("renders $$display math$$", () => {
     const html = render("$$\\int x^2 dx$$");
     expect(html).toContain('class="math display"');
+  });
+});
+
+describe("renderPreview with citation renderer", () => {
+  const renderer: CitationRenderer = {
+    renderCitation: (items) =>
+      items.map((item) => `(${item.id}${item.locator ? ", " + item.locator : ""})`).join("; "),
+  };
+
+  it("replaces [@key] with the rendered citation", () => {
+    const html = render("see [@smith2020]", renderer);
+    expect(html).toContain('<span class="citation" data-cites="smith2020">(smith2020)</span>');
+  });
+
+  it("renders bare @key with the renderer", () => {
+    const html = render("as @smith2020 shows", renderer);
+    expect(html).toContain('<span class="citation" data-cites="smith2020">(smith2020)</span>');
+  });
+
+  it("passes the locator through for [@key, p. 12]", () => {
+    const html = render("see [@smith2020, p. 12]", renderer);
+    expect(html).toContain('data-cites="smith2020">(smith2020, p. 12)</span>');
+  });
+
+  it("does not treat @ inside a word as a citation", () => {
+    const html = render("contact user@example.com", renderer);
+    expect(html).not.toContain('class="citation"');
+  });
+
+  it("falls back to raw text when renderer returns null", () => {
+    const fallback: CitationRenderer = { renderCitation: () => null };
+    const html = render("see [@smith2020]", fallback);
+    expect(html).toContain('<span class="citation">[@smith2020]</span>');
+  });
+
+  it("keeps raw output when no renderer is passed", () => {
+    const html = render("see [@smith2020]");
+    expect(html).toContain('<span class="citation">[@smith2020]</span>');
   });
 });

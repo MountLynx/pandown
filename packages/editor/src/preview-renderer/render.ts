@@ -1,7 +1,21 @@
 import MarkdownIt from "markdown-it";
 import type { EditorState } from "@codemirror/state";
 import { htmlShell } from "./template.ts";
-import { pandocPlugin } from "./plugins.ts";
+import { pandocPlugin, setCitationRenderer } from "./plugins.ts";
+
+/** A single citation to render: pandoc key plus optional locator (e.g. "p. 12"). */
+export interface CitationRequest {
+  id: string;
+  locator?: string;
+}
+
+/**
+ * Injected by the app to render citations with citeproc-js.
+ * Returns the inner HTML for the citation span, or null to fall back to raw text.
+ */
+export interface CitationRenderer {
+  renderCitation(items: CitationRequest[]): string | null;
+}
 
 /**
  * Markdown-it instance configured for pandoc-compatible HTML output.
@@ -23,12 +37,22 @@ const md = new MarkdownIt({
 /**
  * Render the full editor state to an HTML preview string.
  * Uses markdown-it — fast, standard-compliant, close to pandoc output.
+ * Optionally injects a citation renderer (citeproc-js) to format [@key] / @key.
  */
-export function renderPreview(state: EditorState, css?: string): string {
-  const source = state.doc.toString();
-  if (!source.trim()) {
-    return htmlShell("<p style='color:#999'>Empty document</p>", css);
+export function renderPreview(
+  state: EditorState,
+  css?: string,
+  citationRenderer?: CitationRenderer | null,
+): string {
+  setCitationRenderer(citationRenderer ?? null);
+  try {
+    const source = state.doc.toString();
+    if (!source.trim()) {
+      return htmlShell("<p style='color:#999'>Empty document</p>", css);
+    }
+    const body = md.render(source);
+    return htmlShell(body, css);
+  } finally {
+    setCitationRenderer(null);
   }
-  const body = md.render(source);
-  return htmlShell(body, css);
 }

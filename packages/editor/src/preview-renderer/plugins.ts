@@ -1,4 +1,12 @@
 import type MarkdownIt from "markdown-it";
+import type { CitationRenderer, CitationRequest } from "./render.ts";
+
+/** Injected per-render by renderPreview; consumed by the citation rule. */
+let citationRenderer: CitationRenderer | null = null;
+
+export function setCitationRenderer(renderer: CitationRenderer | null): void {
+  citationRenderer = renderer;
+}
 
 /**
  * Custom markdown-it plugin for pandoc extensions:
@@ -119,7 +127,64 @@ export function pandocPlugin(md: MarkdownIt): void {
     return true;
   });
   md.renderer.rules.citation = (tokens, idx) =>
-    `<span class="citation">${escapeHtml(tokens[idx].content)}</span>`;
+    renderCitationToken(tokens[idx].content);
+
+  // ── Bare citation: @key (pandoc in-text citation) ─────────
+  // Pandoc requires the @ to not be part of a word, so we reject
+  // a preceding word character (e.g. user@example.com is not a citation).
+  md.inline.ruler.after("citation", "citation_bare", (state, silent) => {
+    const start = state.pos;
+    if (state.src.charCodeAt(start) !== 0x40 /* @ */) return false;
+    if (start > 0) {
+      const prev = state.src.charCodeAt(start - 1);
+      const isWord =
+        (prev >= 0x30 && prev <= 0x39) || // 0-9
+        (prev >= 0x41 && prev <= 0x5a) || // A-Z
+        (prev >= 0x61 && prev <= 0x7a) || // a-z
+        prev === 0x5f; // _
+      if (isWord) return false;
+    }
+    const match = state.src.slice(start).match(/^@[A-Za-z][\w:.\-+]*/);
+    if (!match) return false;
+    if (silent) {
+      state.pos = start + match[0].length;
+      return true;
+    }
+    const token = state.push("citation", "span", 0);
+    token.content = match[0];
+    token.attrSet("class", "citation");
+    state.pos = start + match[0].length;
+    return true;
+  });
+}
+
+function parseCitationRequests(content: string): CitationRequest[] {
+  const inner = content.startsWith("[") ? content.slice(1, -1) : content;
+  const requests: CitationRequest[] = [];
+  for (const part of inner.split(";")) {
+    const keyMatch = part.match(/@([A-Za-z][\w:.\-+]*)/);
+    if (!keyMatch) continue;
+    const request: CitationRequest = { id: keyMatch[1] };
+    const comma = part.indexOf(",");
+    if (comma !== -1) {
+      const locator = part.slice(comma + 1).trim();
+      if (locator) request.locator = locator;
+    }
+    requests.push(request);
+  }
+  return requests;
+}
+
+function renderCitationToken(content: string): string {
+  const requests = parseCitationRequests(content);
+  const rendered = citationRenderer?.renderCitation(requests);
+  if (rendered) {
+    const ids = requests
+      .map((r) => r.id)
+      .join(";");
+    return `<span class="citation" data-cites="${escapeHtml(ids)}">${rendered}</span>`;
+  }
+  return `<span class="citation">${escapeHtml(content)}</span>`;
 }
 
 function escapeHtml(text: string): string {
