@@ -59,11 +59,11 @@ export function App() {
     citationSettings.enabled && !!citationSettings.bibliographyPath;
 
   // Zotero-downloaded CSLs may be dependent stubs (rel="independent-parent").
-  // The live engine resolves them internally; for the pandoc binary we
-  // materialize the resolved full style to a temp file and hand THAT path to
-  // pandoc — otherwise pandoc re-fetches the parent itself on every run, which
-  // is slow and network-dependent. Fall back to the raw path until resolution
-  // finishes (or when the style isn't dependent).
+  // resolveCsl resolves them once (styles dir → appData cache → network) into
+  // { path, content }; the live engine gets the content, pandoc preview/export
+  // get the durable cache path so pandoc never re-fetches the parent itself.
+  // Fall back to the raw path until resolution finishes (or when the style
+  // isn't dependent).
   const effectiveCslPath =
     resolvedCsl &&
     resolvedCsl.rawPath === citationSettings.cslPath &&

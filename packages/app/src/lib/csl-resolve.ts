@@ -14,7 +14,7 @@ export interface ResolvedCsl {
 /**
  * 解析 CSL 一次，产出 pandoc 可用的路径与实时引擎可用的内容。
  * 查找链：用户样式目录文件 → appData/csl-cache 持久缓存 → 内存/localStorage → 网络。
- * 全部失败时回退原始路径与原始内容（pandoc 慢路径仅此情形复现）。
+ * 解析失败或缓存落盘失败时回退原始路径（实时引擎仍用已解析内容）。
  */
 export async function resolveCsl(
   rawPath: string,
