@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import chicagoStyle from "../assets/citation/chicago-author-date.csl?raw";
 import enLocale from "../assets/citation/locales-en-US.xml?raw";
-import { CitationEngine, resolveDependentStyle } from "./citation-engine.ts";
+import {
+  CitationEngine,
+  extractDependentParentName,
+  resolveDependentStyle,
+} from "./citation-engine.ts";
 
 afterEach(() => {
   localStorage.clear();
@@ -151,5 +155,27 @@ describe("resolveDependentStyle", () => {
     const dependent =
       '<style xmlns="http://purl.org/net/xbiblio/csl"><info><link rel="independent-parent" href="styles/nature.csl"/></info></style>';
     expect(await resolveDependentStyle(dependent)).toBe(dependent);
+  });
+});
+
+describe("extractDependentParentName", () => {
+  it("returns the parent name for rel-before-href order", () => {
+    const xml =
+      '<style><info><link rel="independent-parent" href="styles/elsevier-harvard.csl"/></info></style>';
+    expect(extractDependentParentName(xml)).toBe("elsevier-harvard");
+  });
+
+  it("returns the parent name for href-before-rel order", () => {
+    const xml =
+      '<style><info><link href="http://www.zotero.org/styles/apa.csl" rel="independent-parent"/></info></style>';
+    expect(extractDependentParentName(xml)).toBe("apa");
+  });
+
+  it("returns null for a non-dependent style", () => {
+    expect(
+      extractDependentParentName(
+        '<style xmlns="http://purl.org/net/xbiblio/csl"><info><title>X</title></info></style>',
+      ),
+    ).toBeNull();
   });
 });

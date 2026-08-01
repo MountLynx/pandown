@@ -29,27 +29,31 @@ function writeDiskCache(name: string, content: string) {
   }
 }
 
+/** Extract the parent style name from a dependent CSL stub, or null. */
+export function extractDependentParentName(xml: string): string | null {
+  const match = xml.match(
+    /rel="independent-parent"[^>]*href="([^"]+)"|href="([^"]+)"[^>]*rel="independent-parent"/,
+  );
+  if (!match) return null;
+  const parentUrl = match[1] || match[2];
+  const nameMatch = parentUrl.match(/\/([^/]+?)(?:\.csl)?$/);
+  return nameMatch ? nameMatch[1] : null;
+}
+
 /**
  * Resolve a dependent CSL style by fetching its independent parent.
  * Zotero-downloaded CSLs may only reference the parent (rel="independent-parent"),
  * so we resolve memory → localStorage cache → GitHub raw.
  */
 export async function resolveDependentStyle(xml: string): Promise<string> {
-  const parentMatch = xml.match(
-    /rel="independent-parent"[^>]*href="([^"]+)"|href="([^"]+)"[^>]*rel="independent-parent"/,
-  );
-  if (!parentMatch) return xml;
+  const styleName = extractDependentParentName(xml);
+  if (!styleName) return xml;
 
-  const parentUrl = parentMatch[1] || parentMatch[2];
-  if (memCache.has(parentUrl)) return memCache.get(parentUrl)!;
-
-  const nameMatch = parentUrl.match(/\/([^/]+?)(?:\.csl)?$/);
-  if (!nameMatch) return xml;
-  const styleName = nameMatch[1];
+  if (memCache.has(styleName)) return memCache.get(styleName)!;
 
   const cached = readDiskCache()[styleName];
   if (cached && cached.includes("<style") && cached.includes("</style>")) {
-    memCache.set(parentUrl, cached);
+    memCache.set(styleName, cached);
     return cached;
   }
 
@@ -62,7 +66,7 @@ export async function resolveDependentStyle(xml: string): Promise<string> {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const content = await res.text();
     if (content.includes("<style") && content.includes("</style>")) {
-      memCache.set(parentUrl, content);
+      memCache.set(styleName, content);
       writeDiskCache(styleName, content);
       return content;
     }
