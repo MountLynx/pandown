@@ -5,6 +5,7 @@ type StoreListener = () => void;
 class PandownEditorReactStore {
   private listeners = new Set<StoreListener>();
   private revision = 0;
+  private notifyScheduled = false;
 
   getSnapshot = () => this.revision;
 
@@ -22,7 +23,20 @@ class PandownEditorReactStore {
       return;
     }
     this.revision += 1;
-    for (const listener of this.listeners) listener();
+    this.scheduleNotify();
+  }
+
+  // Notify asynchronously (macrotask), coalescing bursts of CodeMirror updates
+  // into one React render. Notifying synchronously from inside a CodeMirror
+  // update cycle re-enters React rendering while the editor is mid-update,
+  // which loops ("Maximum update depth exceeded") under vitest/jsdom.
+  private scheduleNotify() {
+    if (this.notifyScheduled) return;
+    this.notifyScheduled = true;
+    setTimeout(() => {
+      this.notifyScheduled = false;
+      for (const listener of this.listeners) listener();
+    }, 0);
   }
 }
 

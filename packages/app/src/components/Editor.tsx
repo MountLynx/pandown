@@ -12,6 +12,10 @@ import {
 } from "@pandown/editor-react";
 import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import {
+  START_DOC,
+  setStoredLastOpenedPath,
+} from "../lib/file-settings.ts";
 import { StatusBar } from "./StatusBar.tsx";
 import { PreviewPane } from "./PreviewPane.tsx";
 import { ExportDialog } from "./ExportDialog.tsx";
@@ -23,7 +27,7 @@ import {
 
 export interface EditorHandle {
   openFile: () => Promise<void>;
-  saveFile: () => Promise<void>;
+  saveFile: () => Promise<boolean>;
   exportDoc: () => void;
   jumpTo: (pos: number) => void;
   insertAtCursor: (text: string) => void;
@@ -33,9 +37,11 @@ export interface EditorHandle {
 
 interface EditorProps {
   initialDoc?: string;
+  initialFilePath?: string | null;
   onHeadingsChange?: (headings: { level: number; text: string; from: number }[]) => void;
   onFilePathChange?: (path: string) => void;
   onDocChange?: (text: string) => void;
+  onDirtyChange?: (dirty: boolean) => void;
   extensions?: Extension[];
   citationRenderer?: CitationRenderer | null;
   bibliographyPath?: string;
@@ -43,7 +49,7 @@ interface EditorProps {
   editorRef?: React.RefObject<EditorHandle | null>;
 }
 
-export function Editor({ initialDoc = "", onHeadingsChange, onFilePathChange, editorRef, onDocChange, extensions = [], citationRenderer = null, bibliographyPath, cslPath }: EditorProps) {
+export function Editor({ initialDoc = "", initialFilePath = null, onHeadingsChange, onFilePathChange, editorRef, onDocChange, onDirtyChange, extensions = [], citationRenderer = null, bibliographyPath, cslPath }: EditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   // Holds consumer-provided extensions (e.g. the citation hover tooltip).
   // Reconfigured in place so the EditorView is never recreated (which would
@@ -51,8 +57,20 @@ export function Editor({ initialDoc = "", onHeadingsChange, onFilePathChange, ed
   const extensionsCompartmentRef = useRef(new Compartment());
   const [view, setView] = useState<EditorView | null>(null);
   const [mode, setMode] = useState<"wysiwyg" | "split">("wysiwyg");
-  const [filePath, setFilePath] = useState<string | null>(null);
+  const [filePath, setFilePath] = useState<string | null>(initialFilePath ?? null);
   const [showExport, setShowExport] = useState(false);
+  // Bumped after a save/autosave so `isDirty` re-derives against the new snapshot.
+  const [, setSnapshotVersion] = useState(0);
+  // Refs mirror state for async callbacks (open dialog, autosave, close guard)
+  // so they read the *current* values when the dialog resolves.
+  const filePathRef = useRef<string | null>(filePath ?? null);
+  filePathRef.current = filePath ?? null;
+  const dirtyRef = useRef(false);
+  const savedSnapshotRef = useRef<string>(initialDoc || START_DOC);
+  // Read the callback through a ref so the mount-time updateListener never
+  // captures a stale identity (view must never be recreated — that wipes the doc).
+  const onDirtyChangeRef = useRef(onDirtyChange);
+  onDirtyChangeRef.current = onDirtyChange;
 
   // Diff 编辑：右键菜单 + 弹窗
   const [ctxMenu, setCtxMenu] = useState<ContextMenuState | null>(null);
@@ -76,8 +94,37 @@ export function Editor({ initialDoc = "", onHeadingsChange, onFilePathChange, ed
     }
   }, [onFilePathChange]);
 
+  const markClean = useCallback((content: string) => {
+    savedSnapshotRef.current = content;
+    // Re-derive isDirty — deliberately NOT a setState call from the CodeMirror
+    // updateListener (that loops under React 19's act); we just re-render here.
+    setSnapshotVersion((v) => v + 1);
+  }, []);
+
+  const [savedHint, setSavedHint] = useState<string | null>(null);
+  const savedHintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showSavedHint = useCallback((label: string) => {
+    setSavedHint(label);
+    if (savedHintTimerRef.current) clearTimeout(savedHintTimerRef.current);
+    savedHintTimerRef.current = setTimeout(() => setSavedHint(null), 2000);
+  }, []);
+
   const editorState = usePandownEditor(view);
   const activeState = editorState;
+
+  // Derived dirty state. No setState happens inside CodeMirror listeners (that
+  // would loop under React 19's act); the editor-react bridge store drives
+  // re-renders on doc changes and markClean bumps a version to re-derive after
+  // a save. dirtyRef stays in sync for async consumers (open dialog, autosave,
+  // close guard).
+  const isDirty = view
+    ? activeState.doc !== savedSnapshotRef.current
+    : false;
+  dirtyRef.current = isDirty;
+
+  useEffect(() => {
+    onDirtyChangeRef.current?.(isDirty);
+  }, [isDirty]);
 
   const extractHeadingsFromView = useCallback((v: EditorView) => {
     const items: { level: number; text: string; from: number }[] = [];
@@ -125,42 +172,59 @@ export function Editor({ initialDoc = "", onHeadingsChange, onFilePathChange, ed
     }
   }, [view, filePath]);
 
+  // Load content + path into the current window and persist "last opened".
+  const applyLoadedDocument = useCallback(
+    (path: string, content: string) => {
+      if (view) {
+        view.dispatch({
+          changes: { from: 0, to: view.state.doc.length, insert: content },
+        });
+      }
+      setFilePath(path);
+      notifyFilePath(path);
+      markClean(content);
+      setStoredLastOpenedPath(path).catch(() => {});
+    },
+    [view, notifyFilePath, markClean],
+  );
+
   const handleOpen = useCallback(async () => {
     try {
       const path = await open({
         filters: [{ name: "Markdown", extensions: ["md"] }],
       });
-      if (path && typeof path === "string") {
-        const content = await invoke<string>("read_file", { path });
-        if (view) {
-          view.dispatch({
-            changes: { from: 0, to: view.state.doc.length, insert: content },
-          });
-        }
-        setFilePath(path);
-        notifyFilePath(path);
-      }
+      if (!path || typeof path !== "string") return;
+      const content = await invoke<string>("read_file", { path });
+      applyLoadedDocument(path, content);
     } catch (e) {
       console.error("Failed to open file:", e);
     }
-  }, [view, notifyFilePath]);
+  }, [applyLoadedDocument]);
 
-  const handleSave = useCallback(async () => {
-    if (!view) return;
+  const handleSave = useCallback(async (): Promise<boolean> => {
+    if (!view) return false;
     const content = view.state.doc.toString();
-    if (filePath) {
-      await invoke("write_file", { path: filePath, content });
-    } else {
-      const path = await save({
-        filters: [{ name: "Markdown", extensions: ["md"] }],
-      });
-      if (path) {
+    try {
+      if (filePath) {
+        await invoke("write_file", { path: filePath, content });
+      } else {
+        const path = await save({
+          filters: [{ name: "Markdown", extensions: ["md"] }],
+        });
+        if (!path) return false;
         await invoke("write_file", { path, content });
         setFilePath(path);
         notifyFilePath(path);
+        await setStoredLastOpenedPath(path).catch(() => {});
       }
+      markClean(content);
+      showSavedHint(`已保存 ${new Date().toLocaleTimeString()}`);
+      return true;
+    } catch (e) {
+      console.error("Failed to save file:", e);
+      return false;
     }
-  }, [view, filePath, notifyFilePath]);
+  }, [view, filePath, notifyFilePath, markClean, showSavedHint]);
 
   const toggleMode = useCallback(() => {
     setMode((prev) => (prev === "wysiwyg" ? "split" : "wysiwyg"));
@@ -198,7 +262,7 @@ export function Editor({ initialDoc = "", onHeadingsChange, onFilePathChange, ed
     const v = new EditorView({
       parent: containerRef.current,
       state: EditorState.create({
-        doc: initialDoc || "# Untitled\n\nStart writing…\n",
+        doc: initialDoc || START_DOC,
         extensions: [
           pandownEditor(),
           pandownEditorReactBridge,
@@ -228,6 +292,11 @@ export function Editor({ initialDoc = "", onHeadingsChange, onFilePathChange, ed
     });
   }, [view, extensions]);
 
+  // Notify the parent of a startup-restored file path.
+  useEffect(() => {
+    if (initialFilePath) notifyFilePath(initialFilePath);
+  }, [initialFilePath, notifyFilePath]);
+
   return (
     <>
       <div className={`pandown-editor-area ${mode === "split" ? "split-mode" : ""}`}>
@@ -255,6 +324,7 @@ export function Editor({ initialDoc = "", onHeadingsChange, onFilePathChange, ed
           1
         }
         wordCount={activeState.doc.trim().split(/\s+/).filter(Boolean).length}
+        hint={savedHint}
       />
       <ExportDialog
         markdown={activeState.doc}
