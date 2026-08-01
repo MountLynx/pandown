@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState, useCallback } from "react";
+import { useRef, useEffect, useState, useCallback, useMemo } from "react";
 import { EditorView } from "@codemirror/view";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import {
@@ -15,6 +15,11 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import { StatusBar } from "./StatusBar.tsx";
 import { PreviewPane } from "./PreviewPane.tsx";
 import { ExportDialog } from "./ExportDialog.tsx";
+import { DiffEditModal, type ParagraphStyle } from "../diff/DiffEditModal.tsx";
+import {
+  EditorContextMenu,
+  type ContextMenuState,
+} from "./EditorContextMenu.tsx";
 
 export interface EditorHandle {
   openFile: () => Promise<void>;
@@ -38,17 +43,7 @@ interface EditorProps {
   editorRef?: React.RefObject<EditorHandle | null>;
 }
 
-export function Editor({
-  initialDoc = "",
-  onHeadingsChange,
-  onFilePathChange,
-  onDocChange,
-  extensions = [],
-  citationRenderer = null,
-  bibliographyPath,
-  cslPath,
-  editorRef,
-}: EditorProps) {
+export function Editor({ initialDoc = "", onHeadingsChange, onFilePathChange, editorRef, onDocChange, extensions = [], citationRenderer = null, bibliographyPath, cslPath }: EditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   // Holds consumer-provided extensions (e.g. the citation hover tooltip).
   // Reconfigured in place so the EditorView is never recreated (which would
@@ -58,6 +53,20 @@ export function Editor({
   const [mode, setMode] = useState<"wysiwyg" | "split">("wysiwyg");
   const [filePath, setFilePath] = useState<string | null>(null);
   const [showExport, setShowExport] = useState(false);
+
+  // Diff 编辑：右键菜单 + 弹窗
+  const [ctxMenu, setCtxMenu] = useState<ContextMenuState | null>(null);
+  const [diffTarget, setDiffTarget] = useState<{
+    from: number;
+    to: number;
+    text: string;
+  } | null>(null);
+  const openDiffEditRef = useRef<(text: string, from: number, to: number) => void>(
+    () => {},
+  );
+  openDiffEditRef.current = (text, from, to) => {
+    setDiffTarget({ text, from, to });
+  };
 
   // Notify parent when file path changes
   const notifyFilePath = useCallback((path: string | null) => {
@@ -157,6 +166,31 @@ export function Editor({
     setMode((prev) => (prev === "wysiwyg" ? "split" : "wysiwyg"));
   }, []);
 
+  // 右键菜单扩展：拦截原生菜单，记录右键位置与当前选区
+  const contextMenuExtension = useMemo(
+    () =>
+      EditorView.domEventHandlers({
+        contextmenu(event, v) {
+          event.preventDefault();
+          const sel = v.state.selection.main;
+          const hasSelection = sel.from !== sel.to;
+          setCtxMenu({ x: event.clientX, y: event.clientY, hasSelection });
+          return true;
+        },
+      }),
+    [],
+  );
+
+  const handleConfirmDiff = useCallback((text: string, _style: ParagraphStyle) => {
+    if (!view || !diffTarget) return;
+    view.dispatch({
+      changes: { from: diffTarget.from, to: diffTarget.to, insert: text },
+      selection: { anchor: diffTarget.from + text.length },
+    });
+    setDiffTarget(null);
+    view.focus();
+  }, [view, diffTarget]);
+
   // Create editor
   useEffect(() => {
     if (!containerRef.current) return;
@@ -168,6 +202,7 @@ export function Editor({
         extensions: [
           pandownEditor(),
           pandownEditorReactBridge,
+          contextMenuExtension,
           extensionsCompartmentRef.current.of([]),
           EditorView.updateListener.of((update) => {
             if (update.docChanged || update.viewportChanged) {
@@ -183,7 +218,7 @@ export function Editor({
     setView(v);
     extractHeadingsFromView(v);
     return () => v.destroy();
-  }, [extractHeadingsFromView, onDocChange]);
+  }, [extractHeadingsFromView, contextMenuExtension, onDocChange]);
 
   // Reconfigure consumer extensions in place — never recreate the view.
   useEffect(() => {
@@ -227,6 +262,23 @@ export function Editor({
         onClose={() => setShowExport(false)}
         bibliography={bibliographyPath}
         csl={cslPath}
+      />
+      <EditorContextMenu
+        menu={ctxMenu}
+        onClose={() => setCtxMenu(null)}
+        onEnterDiffEdit={() => {
+          if (!view || !ctxMenu?.hasSelection) return;
+          const sel = view.state.selection.main;
+          const from = Math.min(sel.from, sel.to);
+          const to = Math.max(sel.from, sel.to);
+          openDiffEditRef.current(view.state.doc.sliceString(from, to), from, to);
+        }}
+      />
+      <DiffEditModal
+        initialText={diffTarget?.text ?? ""}
+        open={diffTarget !== null}
+        onCancel={() => setDiffTarget(null)}
+        onConfirm={handleConfirmDiff}
       />
     </>
   );
