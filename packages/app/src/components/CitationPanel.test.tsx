@@ -111,4 +111,12 @@ describe("CitationPanel", () => {
     fireEvent.click(screen.getByLabelText("重新加载文献库"));
     expect(onRefresh).toHaveBeenCalledTimes(1);
   });
+
+  it("disables the refresh button and marks it busy while loading", () => {
+    renderPanel({ loading: true });
+    const button = screen.getByLabelText("重新加载文献库");
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(button).toHaveClass("loading");
+  });
 });

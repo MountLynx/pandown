@@ -10,6 +10,7 @@ export type CitationPanelProps = {
   databases: CitationDatabaseOption[];
   activeDatabase: string;
   documentContent?: string;
+  loading?: boolean;
   onInsert: (citekey: string, locator: string) => void;
   onRefresh?: () => void;
   onSelectDatabase?: (path: string) => void;
@@ -108,6 +109,7 @@ export function CitationPanel({
   databases,
   activeDatabase,
   documentContent = "",
+  loading = false,
   onInsert,
   onRefresh,
   onSelectDatabase,
@@ -166,9 +168,11 @@ export function CitationPanel({
         </div>
         <button
           type="button"
-          className="pandown-citation-refresh"
+          className={`pandown-citation-refresh ${loading ? "loading" : ""}`}
           title="重新加载文献库"
           aria-label="重新加载文献库"
+          aria-busy={loading}
+          disabled={loading}
           onClick={onRefresh}
         >
           <RefreshCw size={14} />

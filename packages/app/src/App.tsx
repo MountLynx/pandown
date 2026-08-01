@@ -44,6 +44,7 @@ export function App() {
     { path: string; name: string }[]
   >([]);
   const [reloadKey, setReloadKey] = useState(0);
+  const [citationLoading, setCitationLoading] = useState(false);
   const editorRef = useRef<EditorHandle | null>(null);
   const engineRef = useRef<CitationEngine | null>(null);
   const reloadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -65,6 +66,7 @@ export function App() {
         engineRef.current = null;
         setCitationEntries([]);
         setCitationDatabases([]);
+        setCitationLoading(false);
         return;
       }
 
@@ -104,6 +106,7 @@ export function App() {
         settings.bibliographyPath.split(/[/\\]/).pop() ||
         settings.bibliographyPath;
       setCitationDatabases([{ path: settings.bibliographyPath, name }]);
+      setCitationLoading(false);
     })();
 
     return () => {
@@ -144,6 +147,12 @@ export function App() {
       ? `[@${citekey}, ${locator.trim()}]`
       : `[@${citekey}]`;
     editorRef.current?.insertAtCursor(marker);
+  }, []);
+
+  // Reload the bibliography from disk (engine effect rebuilds on reloadKey).
+  const handleRefreshCitations = useCallback(() => {
+    setCitationLoading(true);
+    setReloadKey((key) => key + 1);
   }, []);
 
   // Save settings with a trailing debounce, then rebuild the engine only after
@@ -254,8 +263,9 @@ export function App() {
             databases={citationDatabases}
             activeDatabase={citationDatabases[0]?.path ?? ""}
             documentContent={docText}
+            loading={citationLoading}
             onInsert={handleInsertCitation}
-            onRefresh={() => setReloadKey((key) => key + 1)}
+            onRefresh={handleRefreshCitations}
           />
         )}
         <div className="pandown-editor-container">
