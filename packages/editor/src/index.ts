@@ -39,7 +39,12 @@ export {
 } from "./wysiwyg/index.ts";
 
 // Citation
-export { citationDecorationExtension } from "./citation.ts";
+export {
+  citationDecorationExtension,
+  citationHover,
+  CITATION_PATTERN,
+  extractCitekeys,
+} from "./citation.ts";
 
 // Theme + Highlight
 export { pandownTheme } from "./theme.ts";

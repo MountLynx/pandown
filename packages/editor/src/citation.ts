@@ -2,6 +2,7 @@ import {
   Decoration,
   type DecorationSet,
   EditorView,
+  hoverTooltip,
   ViewPlugin,
   type ViewUpdate,
 } from "@codemirror/view";
@@ -72,3 +73,38 @@ export const citationDecorationExtension = ViewPlugin.fromClass(
     decorations: (plugin) => plugin.decorations,
   },
 );
+
+/**
+ * CodeMirror hover tooltip: hovering a citation marker ([@key] / @key)
+ * calls getDetail(ids) and shows the returned full citation text.
+ */
+export function citationHover(
+  getDetail: (ids: string[]) => string | undefined,
+) {
+  return hoverTooltip((view, pos) => {
+    const line = view.state.doc.lineAt(pos);
+    const rel = pos - line.from;
+    const matches: { from: number; to: number }[] = [];
+    const pattern = new RegExp(CITATION_PATTERN.source, "g");
+    let match: RegExpExecArray | null;
+    while ((match = pattern.exec(line.text)) !== null) {
+      matches.push({ from: match.index, to: match.index + match[0].length });
+    }
+    const hit = matches.find((r) => rel >= r.from && rel <= r.to);
+    if (!hit) return null;
+    const ids = extractCitekeys(line.text.slice(hit.from, hit.to));
+    if (ids.length === 0) return null;
+    const detail = getDetail(ids);
+    if (!detail) return null;
+    return {
+      pos: line.from + hit.from,
+      end: line.from + hit.to,
+      create: () => {
+        const dom = document.createElement("div");
+        dom.className = "cm-pandown-citation-tooltip";
+        dom.textContent = detail;
+        return { dom };
+      },
+    };
+  });
+}
