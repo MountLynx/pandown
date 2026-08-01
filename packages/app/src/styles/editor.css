@@ -354,6 +354,169 @@ html, body {
   cursor: not-allowed;
 }
 
+/* ── Citation Panel ───────────────────────────────────── */
+
+.pandown-citation-panel {
+  width: 300px;
+  min-width: 300px;
+  background: var(--bg-surface-muted);
+  border-right: 1px solid var(--border-default);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.pandown-citation-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.pandown-citation-mode-group {
+  display: flex;
+  gap: 4px;
+}
+
+.pandown-citation-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  border-radius: 5px;
+  padding: 4px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text-secondary);
+  transition: background 0.1s ease, color 0.1s ease;
+}
+
+.pandown-citation-mode-btn:hover {
+  color: var(--text-heading);
+}
+
+.pandown-citation-mode-btn.active {
+  background: var(--bg-active);
+  color: var(--text-heading);
+}
+
+.pandown-citation-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.pandown-citation-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  padding: 5px 8px;
+  color: var(--text-secondary);
+}
+
+.pandown-citation-search input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 12px;
+  color: var(--text-body);
+}
+
+.pandown-citation-database-select {
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  padding: 4px 6px;
+  font-size: 12px;
+  color: var(--text-body);
+}
+
+.pandown-citation-locator {
+  display: flex;
+  gap: 6px;
+}
+
+.pandown-citation-locator select {
+  width: 64px;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  padding: 4px 6px;
+  font-size: 11px;
+  color: var(--text-body);
+}
+
+.pandown-citation-locator input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  padding: 4px 8px;
+  font-size: 11px;
+  color: var(--text-body);
+  outline: none;
+}
+
+.pandown-citation-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pandown-citation-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  border: none;
+  background: transparent;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.pandown-citation-item:hover {
+  background: var(--bg-hover);
+}
+
+.pandown-citation-primary {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-heading);
+  line-height: 1.4;
+}
+
+.pandown-citation-title {
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.pandown-citation-empty {
+  padding: 16px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
 /* ── Left Sidebar (Outline) ─────────────────────────── */
 
 .pandown-outline-panel {
