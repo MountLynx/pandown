@@ -1,8 +1,12 @@
 import { type ReactNode } from "react";
+import { open } from "@tauri-apps/plugin-dialog";
 import { setAutoAlignEnabled } from "@pandown/editor";
+import type { CitationSettings } from "../lib/citation-settings.ts";
 
 interface SettingsPanelProps {
   onClose: () => void;
+  citationSettings: CitationSettings;
+  onSaveCitationSettings: (settings: CitationSettings) => void;
 }
 
 function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
@@ -26,7 +30,7 @@ function SettingsRow({ label, hint, control }: { label: string; hint?: string; c
   );
 }
 
-export function SettingsPanel({ onClose }: SettingsPanelProps) {
+export function SettingsPanel({ onClose, citationSettings, onSaveCitationSettings }: SettingsPanelProps) {
   return (
     <div className="pandown-settings-overlay" onClick={onClose}>
       <div className="pandown-settings-panel" onClick={(e) => e.stopPropagation()}>
@@ -98,6 +102,85 @@ export function SettingsPanel({ onClose }: SettingsPanelProps) {
               label="默认 CSL 样式"
               hint="引文格式"
               control={<input type="text" defaultValue="apa" style={{ width: 200, padding: "4px 8px", border: "1px solid var(--border-default)", borderRadius: 4, fontSize: 12 }} />}
+            />
+          </SettingsSection>
+
+          <SettingsSection title="引文">
+            <SettingsRow
+              label="启用引文功能"
+              hint="启用后加载文献库并渲染引文"
+              control={
+                <input
+                  type="checkbox"
+                  checked={citationSettings.enabled}
+                  onChange={(e) =>
+                    onSaveCitationSettings({ ...citationSettings, enabled: e.target.checked })
+                  }
+                  style={{ accentColor: "var(--accent)" }}
+                />
+              }
+            />
+            <SettingsRow
+              label="参考文献库路径"
+              hint="Zotero Better BibTeX 导出的 .bib 文件"
+              control={
+                <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  <input
+                    type="text"
+                    value={citationSettings.bibliographyPath}
+                    onChange={(e) =>
+                      onSaveCitationSettings({ ...citationSettings, bibliographyPath: e.target.value })
+                    }
+                    placeholder="/path/to/library.bib"
+                    style={{ flex: 1, padding: "4px 8px", border: "1px solid var(--border-default)", borderRadius: 4, fontSize: 12 }}
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const path = await open({
+                        filters: [{ name: "Bibliography", extensions: ["bib", "json", "yaml", "yml"] }],
+                      });
+                      if (typeof path === "string") {
+                        onSaveCitationSettings({ ...citationSettings, bibliographyPath: path });
+                      }
+                    }}
+                    style={{ padding: "4px 10px", border: "1px solid var(--border-default)", borderRadius: 4, background: "var(--bg-surface)", fontSize: 12, cursor: "pointer" }}
+                  >
+                    选择文件
+                  </button>
+                </div>
+              }
+            />
+            <SettingsRow
+              label="CSL 样式路径"
+              hint="留空使用内置 Chicago Author-Date；支持依赖型 CSL（自动拉取父样式）"
+              control={
+                <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  <input
+                    type="text"
+                    value={citationSettings.cslPath}
+                    onChange={(e) =>
+                      onSaveCitationSettings({ ...citationSettings, cslPath: e.target.value })
+                    }
+                    placeholder="(留空 = chicago-author-date)"
+                    style={{ flex: 1, padding: "4px 8px", border: "1px solid var(--border-default)", borderRadius: 4, fontSize: 12 }}
+                  />
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const path = await open({
+                        filters: [{ name: "CSL Style", extensions: ["csl"] }],
+                      });
+                      if (typeof path === "string") {
+                        onSaveCitationSettings({ ...citationSettings, cslPath: path });
+                      }
+                    }}
+                    style={{ padding: "4px 10px", border: "1px solid var(--border-default)", borderRadius: 4, background: "var(--bg-surface)", fontSize: 12, cursor: "pointer" }}
+                  >
+                    选择文件
+                  </button>
+                </div>
+              }
             />
           </SettingsSection>
 
