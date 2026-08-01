@@ -28,6 +28,39 @@ function filterEntries(entries: CitationEntry[], query: string): CitationEntry[]
   );
 }
 
+/**
+ * Sanitize a CSL title for innerHTML rendering.
+ * The BibLaTeX converter escapes titles and only emits a small whitelist
+ * (<b>, <i>, <sub>, <sup>, <span class="nocase">/smallcaps), but JSON/YAML
+ * and plain-BibTeX paths store titles verbatim. Strip everything outside the
+ * whitelist and drop all attributes except `class` on <span>.
+ */
+function sanitizeTitle(title: string): string {
+  const template = document.createElement("template");
+  template.innerHTML = title;
+  const walk = (parent: Element) => {
+    for (const child of Array.from(parent.children)) {
+      if (child.tagName === "B" || child.tagName === "I" || child.tagName === "SUB" || child.tagName === "SUP") {
+        child.removeAttribute("class");
+        walk(child);
+      } else if (child.tagName === "SPAN") {
+        const cls = child.getAttribute("class");
+        for (const attr of Array.from(child.attributes)) {
+          child.removeAttribute(attr.name);
+        }
+        if (cls) child.setAttribute("class", cls);
+        walk(child);
+      } else {
+        // Replace disallowed elements with their escaped text content.
+        const text = document.createTextNode(child.textContent ?? "");
+        child.replaceWith(text);
+      }
+    }
+  };
+  walk(template.content as unknown as Element);
+  return template.innerHTML;
+}
+
 /** Format the primary identifying line for a citation entry. */
 function formatPrimaryLine(entry: CitationEntry): string {
   const parts: string[] = [];
@@ -113,6 +146,7 @@ export function CitationPanel({
           <button
             type="button"
             className={`pandown-citation-mode-btn ${mode === "library" ? "active" : ""}`}
+            aria-pressed={mode === "library"}
             onClick={() => setMode("library")}
           >
             <BookOpen size={13} />
@@ -121,6 +155,7 @@ export function CitationPanel({
           <button
             type="button"
             className={`pandown-citation-mode-btn ${mode === "reference" ? "active" : ""}`}
+            aria-pressed={mode === "reference"}
             onClick={() => setMode("reference")}
           >
             <FileText size={13} />
@@ -184,7 +219,7 @@ export function CitationPanel({
               </span>
               <span
                 className="pandown-citation-title"
-                dangerouslySetInnerHTML={{ __html: entry.title }}
+                dangerouslySetInnerHTML={{ __html: sanitizeTitle(entry.title) }}
               />
             </button>
           </li>

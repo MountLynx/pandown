@@ -69,4 +69,38 @@ describe("CitationPanel", () => {
     fireEvent.click(screen.getByText("Smith · (2024)"));
     expect(onInsert).toHaveBeenCalledWith("smith2024", "12");
   });
+
+  it("shows only cited entries in reference mode", () => {
+    const { onInsert } = renderPanel({
+      entries: [
+        { key: "smith2024", title: "A Study", authors: "Smith, John", year: "2024", type: "article", databasePath: "lib.bib" },
+        { key: "jones2020", title: "A Book", authors: "Jones, Kate", year: "2020", type: "book", databasePath: "lib.bib" },
+      ],
+      documentContent: "See [@smith2024].",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "引用" }));
+    expect(screen.getByText("Smith · (2024)")).toBeInTheDocument();
+    expect(screen.queryByText("Jones · (2020)")).not.toBeInTheDocument();
+  });
+
+  it("composes a typed locator when a type is selected", () => {
+    const { onInsert } = renderPanel();
+    fireEvent.change(screen.getByPlaceholderText("定位值"), { target: { value: "12" } });
+    fireEvent.change(screen.getByLabelText("定位类型"), { target: { value: "p." } });
+    fireEvent.click(screen.getByText("Smith · (2024)"));
+    expect(onInsert).toHaveBeenCalledWith("smith2024", "p. 12");
+  });
+
+  it("sanitizes HTML in entry titles", () => {
+    renderPanel({
+      entries: [
+        { key: "evil", title: "Safe <b>Bold</b> <img src=x onerror=alert(1)> end", authors: "X, Y", year: "2020", type: "book", databasePath: "lib.bib" },
+      ],
+    });
+    const container = screen.getByText("Safe", { exact: false }).closest("span");
+    expect(container).toBeTruthy();
+    expect(container!.innerHTML).toContain("<b>Bold</b>");
+    expect(container!.innerHTML).not.toContain("<img");
+    expect(container!.innerHTML).not.toContain("onerror");
+  });
 });
