@@ -1,6 +1,6 @@
 import { useRef, useEffect, useState, useCallback } from "react";
 import { EditorView } from "@codemirror/view";
-import { EditorState, type Extension } from "@codemirror/state";
+import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import {
   pandownEditor,
   setAutoAlignEnabled,
@@ -50,6 +50,10 @@ export function Editor({
   editorRef,
 }: EditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  // Holds consumer-provided extensions (e.g. the citation hover tooltip).
+  // Reconfigured in place so the EditorView is never recreated (which would
+  // wipe the document) when the extension identity changes.
+  const extensionsCompartmentRef = useRef(new Compartment());
   const [view, setView] = useState<EditorView | null>(null);
   const [mode, setMode] = useState<"wysiwyg" | "split">("wysiwyg");
   const [filePath, setFilePath] = useState<string | null>(null);
@@ -164,7 +168,7 @@ export function Editor({
         extensions: [
           pandownEditor(),
           pandownEditorReactBridge,
-          ...extensions,
+          extensionsCompartmentRef.current.of([]),
           EditorView.updateListener.of((update) => {
             if (update.docChanged || update.viewportChanged) {
               extractHeadingsFromView(update.view);
@@ -179,7 +183,15 @@ export function Editor({
     setView(v);
     extractHeadingsFromView(v);
     return () => v.destroy();
-  }, [extractHeadingsFromView, extensions, onDocChange]);
+  }, [extractHeadingsFromView, onDocChange]);
+
+  // Reconfigure consumer extensions in place — never recreate the view.
+  useEffect(() => {
+    if (!view) return;
+    view.dispatch({
+      effects: extensionsCompartmentRef.current.reconfigure(extensions),
+    });
+  }, [view, extensions]);
 
   return (
     <>

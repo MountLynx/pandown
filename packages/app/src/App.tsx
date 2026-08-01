@@ -113,11 +113,15 @@ export function App() {
     };
   }, [reloadKey]);
 
+  // The hover extension reads the CURRENT engine via ref at hover time, so its
+  // identity stays stable across engine reloads — this keeps the CodeMirror
+  // view from being recreated (which would wipe the document).
   const hoverExtension = useMemo<Extension[]>(() => {
-    const engine = engineRef.current;
-    if (!engine) return [];
-    return [citationHover((ids) => engine.getCitationDetail(ids))];
-  }, [citationEntries, citationEnabled]);
+    if (!citationEnabled) return [];
+    return [
+      citationHover((ids) => engineRef.current?.getCitationDetail(ids)),
+    ];
+  }, [citationEnabled]);
 
   const handleInsert = useCallback((text: string) => {
     editorRef.current?.insertAtCursor(text);
@@ -142,20 +146,39 @@ export function App() {
     editorRef.current?.insertAtCursor(marker);
   }, []);
 
-  // Save settings immediately; debounce the expensive engine rebuild so
-  // per-keystroke path edits don't tear down and rebuild the citeproc engine
-  // on every character.
+  // Save settings with a trailing debounce, then rebuild the engine only after
+  // the store write completes — avoids both per-keystroke engine teardowns and
+  // a reload racing ahead of the persisted settings.
   const handleSaveCitationSettings = useCallback((settings: CitationSettings) => {
     setCitationSettings(settings);
-    saveStoredCitationSettings(settings).catch((error) => {
-      console.error("[citation] failed to save settings", error);
-    });
     if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current);
-    reloadTimerRef.current = setTimeout(
-      () => setReloadKey((key) => key + 1),
-      RELOAD_DEBOUNCE_MS,
-    );
+    reloadTimerRef.current = setTimeout(() => {
+      saveStoredCitationSettings(settings)
+        .catch((error) => {
+          console.error("[citation] failed to save settings", error);
+        })
+        .finally(() => {
+          setReloadKey((key) => key + 1);
+        });
+    }, RELOAD_DEBOUNCE_MS);
   }, []);
+
+  // Clear a pending settings-save timer on unmount.
+  useEffect(() => {
+    return () => {
+      if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current);
+    };
+  }, []);
+
+  // Stable renderer object (only recreated when the engine changes) so the
+  // preview's live-render effect doesn't re-arm on every keystroke.
+  const citationRenderer = useMemo(
+    () =>
+      engineRef.current
+        ? { renderCitation: engineRef.current.renderCitation }
+        : null,
+    [citationEntries, citationEnabled],
+  );
 
   const menuGroups = [
     {
@@ -240,11 +263,7 @@ export function App() {
             onFilePathChange={setFilename}
             onDocChange={setDocText}
             extensions={hoverExtension}
-            citationRenderer={
-              engineRef.current
-                ? { renderCitation: engineRef.current.renderCitation }
-                : null
-            }
+            citationRenderer={citationRenderer}
             bibliographyPath={citationSettings.bibliographyPath}
             cslPath={citationSettings.cslPath}
             editorRef={editorRef as any}
