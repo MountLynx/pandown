@@ -3,6 +3,16 @@ use std::process::{Command, Stdio};
 
 use tauri::Manager;
 
+/// style_name 来自 CSL href（可能来自网络），拒绝空/`.`/`..`/路径分隔符，防止目录逃逸。
+fn is_safe_style_name(style_name: &str) -> bool {
+    !style_name.is_empty()
+        && style_name != "."
+        && style_name != ".."
+        && !style_name.contains('/')
+        && !style_name.contains('\\')
+        && !style_name.contains("..")
+}
+
 /// 在 dir 中查找 <style_name>.csl；先精确匹配，再大小写不敏感匹配完整文件名。
 fn find_csl_in_dir(dir: &std::path::Path, style_name: &str) -> Option<std::path::PathBuf> {
     let entries: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
@@ -135,6 +145,9 @@ pub fn locate_csl(
     style_name: String,
     styles_dir: Option<String>,
 ) -> Result<Option<String>, String> {
+    if !is_safe_style_name(&style_name) {
+        return Ok(None);
+    }
     if let Some(dir) = styles_dir {
         if let Some(path) = find_csl_in_dir(std::path::Path::new(&dir), &style_name) {
             return Ok(Some(path.to_string_lossy().to_string()));
@@ -156,6 +169,9 @@ pub fn write_csl_cache(
     style_name: String,
     content: String,
 ) -> Result<String, String> {
+    if !is_safe_style_name(&style_name) {
+        return Err("Invalid style name".into());
+    }
     let cache = csl_cache_dir(&app)?;
     let path = write_csl_cache_to(&cache, &style_name, &content)?;
     Ok(path.to_string_lossy().to_string())
@@ -254,6 +270,16 @@ mod tests {
         fs::write(dir.join("elsevier-harvard.xml"), "<style/>").unwrap();
         assert_eq!(find_csl_in_dir(&dir, "elsevier-harvard"), None);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn rejects_unsafe_style_names() {
+        assert!(is_safe_style_name("elsevier-harvard"));
+        assert!(!is_safe_style_name(""));
+        assert!(!is_safe_style_name(".."));
+        assert!(!is_safe_style_name("../x"));
+        assert!(!is_safe_style_name("..\\x"));
+        assert!(!is_safe_style_name("a/b"));
     }
 
     #[test]
