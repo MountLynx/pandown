@@ -6,6 +6,7 @@ import { pandownExtensions } from "@pandown/grammar";
 import {
   renderPreview,
   type CitationRenderer,
+  type CitationRequest,
 } from "./render.ts";
 
 function render(doc: string, citationRenderer?: CitationRenderer) {
@@ -108,6 +109,25 @@ describe("renderPreview with citation renderer", () => {
     const fallback: CitationRenderer = { renderCitation: () => null };
     const html = render("see [@smith2020]", fallback);
     expect(html).toContain('<span class="citation">[@smith2020]</span>');
+  });
+
+  it("marks bare @key as in-text and -@key as suppress-author", () => {
+    const seen: CitationRequest[] = [];
+    const spy: CitationRenderer = {
+      renderCitation: (items) => {
+        seen.push(...items);
+        return "X";
+      },
+    };
+    render("as @smith2020 and [-@jones2019] and [@chen2021] show", spy);
+    const smith = seen.find((item) => item.id === "smith2020");
+    const jones = seen.find((item) => item.id === "jones2019");
+    const chen = seen.find((item) => item.id === "chen2021");
+    expect(smith).toMatchObject({ id: "smith2020", inText: true });
+    expect(jones).toMatchObject({ id: "jones2019", suppressAuthor: true });
+    expect(chen).toMatchObject({ id: "chen2021" });
+    expect(chen!.inText).toBeUndefined();
+    expect(chen!.suppressAuthor).toBeUndefined();
   });
 
   it("keeps raw output when no renderer is passed", () => {

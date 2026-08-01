@@ -141,15 +141,49 @@ export class CitationEngine {
     return this.engine !== null;
   }
 
-  /** Format a citation cluster for preview (supports locators). */
+  /**
+   * Format a citation cluster for preview (supports locators).
+   * Bare in-text citations (`@key`) render as `Author (year)` — citeproc-js
+   * has no single call for that, so the author and year parts are rendered
+   * separately (author-only / suppress-author) and joined.
+   */
   renderCitation = (requests: CitationRequest[]): string | null => {
     if (!this.engine) return null;
     try {
+      const toCiteItem = (
+        request: CitationRequest,
+        flags: { "author-only"?: boolean; "suppress-author"?: boolean },
+      ) => ({
+        id: request.id,
+        ...(request.locator ? { locator: request.locator } : {}),
+        ...flags,
+      });
+
+      if (requests.some((request) => request.inText)) {
+        const parts: string[] = [];
+        const authorItems = requests
+          .filter((request) => !request.suppressAuthor)
+          .map((request) => toCiteItem(request, { "author-only": true }));
+        if (authorItems.length > 0) {
+          const author = this.engine.makeCitationCluster(authorItems);
+          if (author) parts.push(author);
+        }
+        const year = this.engine.makeCitationCluster(
+          requests.map((request) =>
+            toCiteItem(request, { "suppress-author": true }),
+          ),
+        );
+        if (year) parts.push(year);
+        return parts.join(" ") || null;
+      }
+
       return this.engine.makeCitationCluster(
-        requests.map((request) => ({
-          id: request.id,
-          ...(request.locator ? { locator: request.locator } : {}),
-        })),
+        requests.map((request) =>
+          toCiteItem(
+            request,
+            request.suppressAuthor ? { "suppress-author": true } : {},
+          ),
+        ),
       );
     } catch {
       return null;

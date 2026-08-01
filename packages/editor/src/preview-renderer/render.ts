@@ -7,6 +7,10 @@ import { pandocPlugin, setCitationRenderer } from "./plugins.ts";
 export interface CitationRequest {
   id: string;
   locator?: string;
+  /** True for a bare in-text citation (`@key`) — renders as `Author (year)`. */
+  inText?: boolean;
+  /** True for a suppress-author citation (`-@key` / `[-@key]`) — renders without the author. */
+  suppressAuthor?: boolean;
 }
 
 /**

@@ -21,6 +21,30 @@ describe("CitationEngine", () => {
     expect(output).toContain("Smith");
   });
 
+  it("renders an in-text citation as author (year)", async () => {
+    const engine = new CitationEngine(chicagoStyle, enLocale);
+    await engine.init();
+    await engine.loadDatabase(
+      "lib.bib",
+      "@article{smith2020,\n author={Smith, John},\n title={The Role of Citation Systems},\n year={2020}}",
+    );
+    const output = engine.renderCitation([{ id: "smith2020", inText: true }]);
+    expect(output).toBe("Smith (2020)");
+  });
+
+  it("renders a suppress-author citation as (year)", async () => {
+    const engine = new CitationEngine(chicagoStyle, enLocale);
+    await engine.init();
+    await engine.loadDatabase(
+      "lib.bib",
+      "@article{smith2020,\n author={Smith, John},\n title={The Role of Citation Systems},\n year={2020}}",
+    );
+    const output = engine.renderCitation([
+      { id: "smith2020", inText: true, suppressAuthor: true },
+    ]);
+    expect(output).toBe("(2020)");
+  });
+
   it("returns null when the engine is not initialized", () => {
     const engine = new CitationEngine(chicagoStyle, enLocale);
     expect(engine.renderCitation([{ id: "smith2020" }])).toBeNull();

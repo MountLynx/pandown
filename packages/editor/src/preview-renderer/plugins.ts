@@ -105,11 +105,16 @@ export function pandocPlugin(md: MarkdownIt): void {
   md.renderer.rules.subscript = (tokens, idx) =>
     `<sub>${escapeHtml(tokens[idx].content)}</sub>`;
 
-  // ── Citation: [@key] ────────────────────────────────────
+  // ── Citation: [@key] / [-@key] ───────────────────────────
   md.inline.ruler.after("subscript", "citation", (state, silent) => {
     const start = state.pos;
     if (state.src.charCodeAt(start) !== 0x5b /* [ */) return false;
-    if (state.src.charCodeAt(start + 1) !== 0x40 /* @ */) return false;
+    // `[@key]` or `[-@key]` (suppress-author)
+    const second = state.src.charCodeAt(start + 1);
+    const third = state.src.charCodeAt(start + 2);
+    if (second !== 0x40 /* @ */ && !(second === 0x2d /* - */ && third === 0x40)) {
+      return false;
+    }
     // Find closing ]
     let depth = 1;
     let end = start + 1;
@@ -159,12 +164,17 @@ export function pandocPlugin(md: MarkdownIt): void {
 }
 
 function parseCitationRequests(content: string): CitationRequest[] {
-  const inner = content.startsWith("[") ? content.slice(1, -1) : content;
+  const bare = !content.startsWith("[");
+  const inner = bare ? content : content.slice(1, -1);
   const requests: CitationRequest[] = [];
   for (const part of inner.split(";")) {
     const keyMatch = part.match(/@([A-Za-z][\w:.\-+]*)/);
     if (!keyMatch) continue;
     const request: CitationRequest = { id: keyMatch[1] };
+    // Bare `@key` is an in-text citation in pandoc — renders as `Author (year)`.
+    if (bare) request.inText = true;
+    // `-@key` / `[-@key]` suppress the author entirely.
+    if (part.trim().startsWith("-")) request.suppressAuthor = true;
     const comma = part.indexOf(",");
     if (comma !== -1) {
       const locator = part.slice(comma + 1).trim();
