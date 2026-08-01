@@ -346,7 +346,7 @@ html, body {
 
 .pandown-rail-button.active {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-foreground);
 }
 
 .pandown-rail-button:disabled {

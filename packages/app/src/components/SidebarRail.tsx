@@ -16,6 +16,7 @@ export function SidebarRail({ active, citationAvailable, onSelect }: SidebarRail
         className={`pandown-rail-button ${active === "outline" ? "active" : ""}`}
         title="大纲"
         aria-label="大纲"
+        aria-pressed={active === "outline"}
         onClick={() => onSelect("outline")}
       >
         <List size={18} />
@@ -24,7 +25,8 @@ export function SidebarRail({ active, citationAvailable, onSelect }: SidebarRail
         type="button"
         className={`pandown-rail-button ${active === "citation" ? "active" : ""}`}
         title={citationAvailable ? "引文" : "引文（未配置文献库）"}
-        aria-label="引文"
+        aria-label={citationAvailable ? "引文" : "引文，未配置文献库"}
+        aria-pressed={active === "citation"}
         disabled={!citationAvailable}
         onClick={() => onSelect("citation")}
       >
