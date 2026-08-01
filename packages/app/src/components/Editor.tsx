@@ -12,10 +12,12 @@ import {
 } from "@pandown/editor-react";
 import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import {
   START_DOC,
   setStoredLastOpenedPath,
 } from "../lib/file-settings.ts";
+import { buildDocumentWindowUrl } from "../lib/windows.ts";
 import { StatusBar } from "./StatusBar.tsx";
 import { PreviewPane } from "./PreviewPane.tsx";
 import { ExportDialog } from "./ExportDialog.tsx";
@@ -28,6 +30,8 @@ import {
 export interface EditorHandle {
   openFile: () => Promise<void>;
   saveFile: () => Promise<boolean>;
+  newDocument: () => Promise<void>;
+  getFilePath: () => string | null;
   exportDoc: () => void;
   jumpTo: (pos: number) => void;
   insertAtCursor: (text: string) => void;
@@ -38,6 +42,8 @@ export interface EditorHandle {
 interface EditorProps {
   initialDoc?: string;
   initialFilePath?: string | null;
+  autosaveEnabled?: boolean;
+  autosaveIntervalSec?: number;
   onHeadingsChange?: (headings: { level: number; text: string; from: number }[]) => void;
   onFilePathChange?: (path: string) => void;
   onDocChange?: (text: string) => void;
@@ -49,7 +55,21 @@ interface EditorProps {
   editorRef?: React.RefObject<EditorHandle | null>;
 }
 
-export function Editor({ initialDoc = "", initialFilePath = null, onHeadingsChange, onFilePathChange, editorRef, onDocChange, onDirtyChange, extensions = [], citationRenderer = null, bibliographyPath, cslPath }: EditorProps) {
+/** Open a new document window; `path` (if given) is loaded directly via ?action=open. */
+function openInNewWindow(path?: string): void {
+  const label = `doc-${Date.now()}`;
+  new WebviewWindow(label, {
+    url: buildDocumentWindowUrl(path ? "open" : "new", path),
+    title: "",
+    width: 1200,
+    height: 800,
+    resizable: true,
+    decorations: false,
+    center: true,
+  });
+}
+
+export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnabled = false, autosaveIntervalSec = 60, onHeadingsChange, onFilePathChange, editorRef, onDocChange, onDirtyChange, extensions = [], citationRenderer = null, bibliographyPath, cslPath }: EditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   // Holds consumer-provided extensions (e.g. the citation hover tooltip).
   // Reconfigured in place so the EditorView is never recreated (which would
@@ -67,6 +87,8 @@ export function Editor({ initialDoc = "", initialFilePath = null, onHeadingsChan
   filePathRef.current = filePath ?? null;
   const dirtyRef = useRef(false);
   const savedSnapshotRef = useRef<string>(initialDoc || START_DOC);
+  const viewRef = useRef<EditorView | null>(null);
+  viewRef.current = view;
   // Read the callback through a ref so the mount-time updateListener never
   // captures a stale identity (view must never be recreated — that wipes the doc).
   const onDirtyChangeRef = useRef(onDirtyChange);
@@ -146,6 +168,8 @@ export function Editor({ initialDoc = "", initialFilePath = null, onHeadingsChan
       (editorRef as React.MutableRefObject<EditorHandle | null>).current = {
         openFile: handleOpen,
         saveFile: handleSave,
+        newDocument: handleNew,
+        getFilePath: () => filePath,
         exportDoc: () => setShowExport(true),
         jumpTo: (pos: number) => {
           view.dispatch({
@@ -188,18 +212,47 @@ export function Editor({ initialDoc = "", initialFilePath = null, onHeadingsChan
     [view, notifyFilePath, markClean],
   );
 
+  // "Untouched start doc" = never saved and not dirty (still the start content).
+  const isFreshStart = useCallback(
+    () => !filePathRef.current && !dirtyRef.current,
+    [],
+  );
+
   const handleOpen = useCallback(async () => {
     try {
       const path = await open({
         filters: [{ name: "Markdown", extensions: ["md"] }],
       });
       if (!path || typeof path !== "string") return;
-      const content = await invoke<string>("read_file", { path });
-      applyLoadedDocument(path, content);
+      if (isFreshStart()) {
+        // Untouched start doc: replace in the current window.
+        const content = await invoke<string>("read_file", { path });
+        applyLoadedDocument(path, content);
+      } else {
+        // Otherwise keep the current window's content and open a new window.
+        openInNewWindow(path);
+      }
     } catch (e) {
       console.error("Failed to open file:", e);
     }
-  }, [applyLoadedDocument]);
+  }, [applyLoadedDocument, isFreshStart]);
+
+  const handleNew = useCallback(async () => {
+    if (!isFreshStart()) {
+      // Current window has real content — open a fresh window instead.
+      openInNewWindow();
+      return;
+    }
+    // Untouched start doc: reset in place (already the start doc — guard no-op).
+    if (view && view.state.doc.toString() !== START_DOC) {
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: START_DOC },
+      });
+      markClean(START_DOC);
+      setFilePath(null);
+      notifyFilePath(null);
+    }
+  }, [view, isFreshStart, markClean, notifyFilePath]);
 
   const handleSave = useCallback(async (): Promise<boolean> => {
     if (!view) return false;
@@ -296,6 +349,23 @@ export function Editor({ initialDoc = "", initialFilePath = null, onHeadingsChan
   useEffect(() => {
     if (initialFilePath) notifyFilePath(initialFilePath);
   }, [initialFilePath, notifyFilePath]);
+
+  // Autosave: write dirty named documents on the configured interval.
+  useEffect(() => {
+    if (!autosaveEnabled) return;
+    const timer = setInterval(() => {
+      const path = filePathRef.current;
+      if (!path || !dirtyRef.current || !viewRef.current) return;
+      const content = viewRef.current.state.doc.toString();
+      invoke("write_file", { path, content })
+        .then(() => {
+          markClean(content);
+          showSavedHint(`已自动保存 ${new Date().toLocaleTimeString()}`);
+        })
+        .catch((e) => console.error("Autosave failed:", e));
+    }, autosaveIntervalSec * 1000);
+    return () => clearInterval(timer);
+  }, [autosaveEnabled, autosaveIntervalSec, markClean, showSavedHint]);
 
   return (
     <>

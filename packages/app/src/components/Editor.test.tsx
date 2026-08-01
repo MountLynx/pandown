@@ -6,6 +6,7 @@ import { Editor, type EditorHandle } from "./Editor.tsx";
 const mockInvoke = vi.fn();
 const mockOpen = vi.fn();
 const mockSave = vi.fn();
+const webviewWindows: Array<{ label: string; options: Record<string, unknown> }> = [];
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (...args: unknown[]) => mockInvoke(...args),
@@ -21,6 +22,16 @@ vi.mock("@tauri-apps/plugin-store", () => ({
     save: vi.fn().mockResolvedValue(undefined),
     get: vi.fn().mockResolvedValue(undefined),
   }),
+}));
+vi.mock("@tauri-apps/api/webviewWindow", () => ({
+  WebviewWindow: class {
+    label: string;
+    constructor(label: string, options: Record<string, unknown>) {
+      this.label = label;
+      webviewWindows.push({ label, options });
+    }
+    once() {}
+  },
 }));
 
 function renderEditor(
@@ -53,6 +64,7 @@ describe("Editor dirty tracking", () => {
     });
     mockOpen.mockReset();
     mockSave.mockReset();
+    webviewWindows.length = 0;
   });
   afterEach(cleanup);
 
@@ -106,5 +118,158 @@ describe("Editor dirty tracking", () => {
       saved = await ref.current!.saveFile();
     });
     expect(saved).toBe(false);
+  });
+});
+
+describe("Editor open / new with fresh-state decision", () => {
+  beforeEach(() => {
+    mockInvoke.mockReset().mockImplementation((cmd: string) => {
+      if (cmd === "default_export_profiles") return Promise.resolve([]);
+      if (cmd === "read_file") return Promise.resolve("loaded content");
+      return Promise.resolve(undefined);
+    });
+    mockOpen.mockReset();
+    mockSave.mockReset();
+    webviewWindows.length = 0;
+  });
+  afterEach(cleanup);
+
+  it("openFile replaces in the current window when the start doc is untouched", async () => {
+    const { ref, onFilePathChange, onDirtyChange } = renderEditor();
+    await waitFor(() => expect(ref.current).not.toBeNull());
+    mockOpen.mockResolvedValue("C:\\docs\\in.md");
+    await act(async () => {
+      await ref.current!.openFile();
+    });
+    expect(webviewWindows).toHaveLength(0);
+    expect(onFilePathChange).toHaveBeenCalledWith("in.md");
+    await waitFor(() =>
+      expect(onDirtyChange).toHaveBeenLastCalledWith(false),
+    );
+  });
+
+  it("openFile spawns a new window when the doc is dirty", async () => {
+    const { ref, onDirtyChange } = renderEditor();
+    await waitFor(() => expect(ref.current).not.toBeNull());
+    act(() => {
+      ref.current!.reloadDoc("typed stuff");
+    });
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
+    mockOpen.mockResolvedValue("C:\\docs\\in.md");
+    await act(async () => {
+      await ref.current!.openFile();
+    });
+    expect(webviewWindows).toHaveLength(1);
+    expect(webviewWindows[0].options.url).toContain(
+      `action=open&path=${encodeURIComponent("C:\\docs\\in.md")}`,
+    );
+  });
+
+  it("newDocument is a no-op on an untouched start doc", async () => {
+    const { ref } = renderEditor();
+    await waitFor(() => expect(ref.current).not.toBeNull());
+    await act(async () => {
+      await ref.current!.newDocument();
+    });
+    expect(webviewWindows).toHaveLength(0);
+  });
+
+  it("newDocument spawns a new window when the doc is dirty", async () => {
+    const { ref, onDirtyChange } = renderEditor();
+    await waitFor(() => expect(ref.current).not.toBeNull());
+    act(() => {
+      ref.current!.reloadDoc("typed stuff");
+    });
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
+    await act(async () => {
+      await ref.current!.newDocument();
+    });
+    expect(webviewWindows).toHaveLength(1);
+    expect(webviewWindows[0].options.url).toContain("action=new");
+  });
+
+  it("reports the initial file path on mount", async () => {
+    const { onFilePathChange } = renderEditor({
+      initialFilePath: "C:\\docs\\last.md",
+      initialDoc: "hello",
+    });
+    await waitFor(() =>
+      expect(onFilePathChange).toHaveBeenCalledWith("last.md"),
+    );
+  });
+});
+
+describe("Editor autosave", () => {
+  beforeEach(() => {
+    mockInvoke.mockReset().mockImplementation((cmd: string) => {
+      if (cmd === "default_export_profiles") return Promise.resolve([]);
+      return Promise.resolve(undefined);
+    });
+    mockOpen.mockReset();
+    mockSave.mockReset();
+  });
+  afterEach(cleanup);
+
+  it("autosaves a dirty named document on the configured interval", async () => {
+    vi.useFakeTimers();
+    try {
+      const { ref, onDirtyChange } = renderEditor({
+        autosaveEnabled: true,
+        autosaveIntervalSec: 15,
+        initialFilePath: "C:\\docs\\auto.md",
+        initialDoc: "start",
+      });
+      expect(ref.current).not.toBeNull();
+      act(() => {
+        ref.current!.reloadDoc("changed");
+      });
+      // Fire the bridge's deferred notify, then let React re-render.
+      await act(async () => {
+        vi.advanceTimersByTime(0);
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(0);
+      });
+      expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+      await act(async () => {
+        vi.advanceTimersByTime(15 * 1000);
+      });
+      expect(mockInvoke).toHaveBeenCalledWith("write_file", {
+        path: "C:\\docs\\auto.md",
+        content: "changed",
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(0);
+      });
+      expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not autosave an unnamed document", async () => {
+    vi.useFakeTimers();
+    try {
+      const { ref } = renderEditor({
+        autosaveEnabled: true,
+        autosaveIntervalSec: 15,
+      });
+      expect(ref.current).not.toBeNull();
+      act(() => {
+        ref.current!.reloadDoc("changed");
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(0);
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(15 * 1000);
+      });
+      expect(mockInvoke).not.toHaveBeenCalledWith(
+        "write_file",
+        expect.anything(),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
