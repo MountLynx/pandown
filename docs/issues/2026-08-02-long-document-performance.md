@@ -4,6 +4,7 @@
 - 日期：2026-08-02
 - 优先级：低（8000 词学术写作当前可流畅支撑；感知阈值约 5k–20k 行 ≈ 5 万词以上）
 - 记录人：用户确认记录
+- GitHub：https://github.com/MountLynx/pandown/issues/1
 
 ## 结论先行
 
