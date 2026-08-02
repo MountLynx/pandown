@@ -1,3 +1,5 @@
+import type { Eol } from "../lib/eol.ts";
+
 interface StatusBarProps {
   mode: "wysiwyg" | "split";
   onToggleMode: () => void;
@@ -5,6 +7,8 @@ interface StatusBarProps {
   cursorCol: number;
   wordCount: number;
   hint?: string | null;
+  fileEol?: Eol;
+  onToggleEol?: () => void;
 }
 
 export function StatusBar({
@@ -14,6 +18,8 @@ export function StatusBar({
   cursorCol,
   wordCount,
   hint,
+  fileEol = "lf",
+  onToggleEol,
 }: StatusBarProps) {
   return (
     <div className="pandown-statusbar">
@@ -23,6 +29,15 @@ export function StatusBar({
         {hint && <span style={{ color: "var(--text-secondary)" }}>{hint}</span>}
       </div>
       <div className="pandown-statusbar-right">
+        {onToggleEol && (
+          <button
+            className="pandown-statusbar-btn"
+            onClick={onToggleEol}
+            title="切换行尾（LF / CRLF）"
+          >
+            {fileEol === "lf" ? "LF" : "CRLF"}
+          </button>
+        )}
         <button className="pandown-statusbar-btn" onClick={onToggleMode}>
           {mode === "wysiwyg" ? "编辑" : "分屏"}
         </button>

@@ -1,4 +1,4 @@
-import { act, cleanup, render, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Editor, type EditorHandle } from "./Editor.tsx";
@@ -225,6 +225,69 @@ describe("Editor open / new with fresh-state decision", () => {
       await new Promise((r) => setTimeout(r, 10));
     });
     expect(onDirtyChange).not.toHaveBeenCalledWith(true);
+  });
+
+  it("detects a CRLF file's EOL and shows it in the status bar", async () => {
+    const { ref } = renderEditor();
+    await waitFor(() => expect(ref.current).not.toBeNull());
+    mockOpen.mockResolvedValue("C:\\docs\\crlf.md");
+    mockInvoke.mockImplementation((cmd: string) => {
+      if (cmd === "default_export_profiles") return Promise.resolve([]);
+      if (cmd === "read_file") return Promise.resolve("# Title\r\n\r\nBody\r\n");
+      return Promise.resolve(undefined);
+    });
+    await act(async () => {
+      await ref.current!.openFile();
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+    });
+    expect(ref.current!.getFileEol()).toBe("crlf");
+    expect(screen.getByText("CRLF")).toBeInTheDocument();
+  });
+
+  it("saves a CRLF file back with CRLF line endings", async () => {
+    const { ref, onDirtyChange } = renderEditor({
+      initialDoc: "# Title\r\n\r\nBody\r\n",
+      initialFilePath: "C:\\docs\\crlf.md",
+    });
+    await waitFor(() => expect(ref.current).not.toBeNull());
+    mockSave.mockResolvedValue(null);
+    mockInvoke.mockImplementation((cmd: string) => {
+      if (cmd === "default_export_profiles") return Promise.resolve([]);
+      return Promise.resolve(undefined);
+    });
+    act(() => {
+      ref.current!.reloadDoc("# Title\n\nChanged\n");
+    });
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
+    await act(async () => {
+      await ref.current!.saveFile();
+    });
+    expect(mockInvoke).toHaveBeenCalledWith("write_file", {
+      path: "C:\\docs\\crlf.md",
+      content: "# Title\r\n\r\nChanged\r\n",
+    });
+    await waitFor(() =>
+      expect(onDirtyChange).toHaveBeenLastCalledWith(false),
+    );
+  });
+
+  it("toggling the EOL marks the doc dirty (bytes would change)", async () => {
+    const { ref, onDirtyChange } = renderEditor({
+      initialDoc: "# Title\r\n\r\nBody\r\n",
+      initialFilePath: "C:\\docs\\crlf.md",
+    });
+    await waitFor(() => expect(ref.current).not.toBeNull());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+    });
+    expect(onDirtyChange).not.toHaveBeenCalledWith(true);
+    act(() => {
+      ref.current!.toggleFileEol();
+    });
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
+    expect(ref.current!.getFileEol()).toBe("lf");
   });
 });
 

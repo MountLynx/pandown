@@ -18,6 +18,7 @@ import {
   setStoredLastOpenedPath,
 } from "../lib/file-settings.ts";
 import { buildDocumentWindowUrl } from "../lib/windows.ts";
+import { convertEol, detectEol, type Eol } from "../lib/eol.ts";
 import { StatusBar } from "./StatusBar.tsx";
 import { PreviewPane } from "./PreviewPane.tsx";
 import { ExportDialog } from "./ExportDialog.tsx";
@@ -32,6 +33,8 @@ export interface EditorHandle {
   saveFile: () => Promise<boolean>;
   newDocument: () => Promise<void>;
   getFilePath: () => string | null;
+  getFileEol: () => Eol;
+  toggleFileEol: () => void;
   exportDoc: () => void;
   jumpTo: (pos: number) => void;
   insertAtCursor: (text: string) => void;
@@ -79,6 +82,12 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
   const [mode, setMode] = useState<"wysiwyg" | "split">("wysiwyg");
   const [filePath, setFilePath] = useState<string | null>(initialFilePath ?? null);
   const [showExport, setShowExport] = useState(false);
+  // EOL of the file on disk: "lf" | "crlf". The CodeMirror document only ever
+  // holds LF; this records what the write boundary should produce.
+  const [fileEol, setFileEol] = useState<Eol>(() => detectEol(initialDoc || ""));
+  const savedEolRef = useRef<Eol>(detectEol(initialDoc || ""));
+  const fileEolRef = useRef<Eol>(fileEol);
+  fileEolRef.current = fileEol;
   // Bumped after a save/autosave so `isDirty` re-derives against the new snapshot.
   const [, setSnapshotVersion] = useState(0);
   // Refs mirror state for async callbacks (open dialog, autosave, close guard)
@@ -137,16 +146,22 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
   // Derived dirty state. No setState happens inside CodeMirror listeners (that
   // would loop under React 19's act); the editor-react bridge store drives
   // re-renders on doc changes and markClean bumps a version to re-derive after
-  // a save. dirtyRef stays in sync for async consumers (open dialog, autosave,
+  // a save. A change of fileEol also counts as dirty (the bytes on disk would
+  // differ). dirtyRef stays in sync for async consumers (open dialog, autosave,
   // close guard).
   const isDirty = view
-    ? activeState.doc !== savedSnapshotRef.current
+    ? activeState.doc !== savedSnapshotRef.current ||
+      fileEol !== savedEolRef.current
     : false;
   dirtyRef.current = isDirty;
 
   useEffect(() => {
     onDirtyChangeRef.current?.(isDirty);
   }, [isDirty]);
+
+  const handleToggleEol = useCallback(() => {
+    setFileEol((prev) => (prev === "lf" ? "crlf" : "lf"));
+  }, []);
 
   const extractHeadingsFromView = useCallback((v: EditorView) => {
     const items: { level: number; text: string; from: number }[] = [];
@@ -170,6 +185,8 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
         saveFile: handleSave,
         newDocument: handleNew,
         getFilePath: () => filePath,
+        getFileEol: () => fileEol,
+        toggleFileEol: handleToggleEol,
         exportDoc: () => setShowExport(true),
         jumpTo: (pos: number) => {
           view.dispatch({
@@ -194,7 +211,7 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
         },
       };
     }
-  }, [view, filePath]);
+  }, [view, filePath, fileEol]);
 
   // Load content + path into the current window and persist "last opened".
   const applyLoadedDocument = useCallback(
@@ -209,6 +226,10 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
       // Snapshot the ACTUAL doc text — CodeMirror normalizes CRLF → LF, so the
       // raw `content` string would leave the doc spuriously dirty.
       markClean(view ? view.state.doc.toString() : content);
+      // Record the file's on-disk EOL from the raw content (pre-normalization).
+      const eol = detectEol(content);
+      setFileEol(eol);
+      savedEolRef.current = eol;
       setStoredLastOpenedPath(path).catch(() => {});
     },
     [view, notifyFilePath, markClean],
@@ -259,27 +280,29 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
   const handleSave = useCallback(async (): Promise<boolean> => {
     if (!view) return false;
     const content = view.state.doc.toString();
+    const output = convertEol(content, fileEol);
     try {
       if (filePath) {
-        await invoke("write_file", { path: filePath, content });
+        await invoke("write_file", { path: filePath, content: output });
       } else {
         const path = await save({
           filters: [{ name: "Markdown", extensions: ["md"] }],
         });
         if (!path) return false;
-        await invoke("write_file", { path, content });
+        await invoke("write_file", { path, content: output });
         setFilePath(path);
         notifyFilePath(path);
         await setStoredLastOpenedPath(path).catch(() => {});
       }
       markClean(content);
+      savedEolRef.current = fileEol;
       showSavedHint(`已保存 ${new Date().toLocaleTimeString()}`);
       return true;
     } catch (e) {
       console.error("Failed to save file:", e);
       return false;
     }
-  }, [view, filePath, notifyFilePath, markClean, showSavedHint]);
+  }, [view, filePath, fileEol, notifyFilePath, markClean, showSavedHint]);
 
   const toggleMode = useCallback(() => {
     setMode((prev) => (prev === "wysiwyg" ? "split" : "wysiwyg"));
@@ -362,9 +385,11 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
       const path = filePathRef.current;
       if (!path || !dirtyRef.current || !viewRef.current) return;
       const content = viewRef.current.state.doc.toString();
-      invoke("write_file", { path, content })
+      const output = convertEol(content, fileEolRef.current);
+      invoke("write_file", { path, content: output })
         .then(() => {
           markClean(content);
+          savedEolRef.current = fileEolRef.current;
           showSavedHint(`已自动保存 ${new Date().toLocaleTimeString()}`);
         })
         .catch((e) => console.error("Autosave failed:", e));
@@ -400,6 +425,8 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
         }
         wordCount={activeState.doc.trim().split(/\s+/).filter(Boolean).length}
         hint={savedHint}
+        fileEol={fileEol}
+        onToggleEol={handleToggleEol}
       />
       <ExportDialog
         markdown={activeState.doc}

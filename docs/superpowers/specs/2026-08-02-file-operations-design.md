@@ -109,6 +109,19 @@
 - 窗口 label 用时间戳保证唯一；与 `main` 不冲突。
 - 每个新窗口自动继承全部行为（守卫/自动保存/快捷键），无需额外接线。
 
+## 行尾（EOL）保留与状态栏切换（用户确认：保留原行尾 + 状态栏切换）
+
+- 背景：CodeMirror 文档内部恒为 LF（创建与插入都会把 CRLF 归一化）。此前保存统一写 LF，会悄悄改写 CRLF 文件的字节（git 整文件 diff），并曾造成"打开即误判未保存"。
+- 新 `lib/eol.ts` 纯函数：
+  - `detectEol(text)`：含 `\r\n` → `"crlf"`，否则 `"lf"`。必须用**读入的原始字符串**检测（CM 归一化前）。
+  - `convertEol(text, eol)`：写盘边界把 LF doc 转成目标行尾（`\n` ↔ `\r\n`）。
+- Editor 状态：`fileEol`（`"lf" | "crlf"`，新建/新窗口默认 `"lf"`）+ `savedEolRef`（最近一次打开/保存时的 EOL）。
+  - dirty 增加维度：`isDirty = doc !== snapshot || fileEol !== savedEolRef`（切换 EOL 意味着保存时字节会变，与 VS Code 一致标为已修改）。
+  - 打开/恢复：`setFileEol(detectEol(原始内容))` + `savedEolRef` 同值 → CRLF 文件打开即干净。
+  - 保存/自动保存：写 `convertEol(docText, fileEol)` → CRLF 文件保存后仍是 CRLF；成功后 `savedEolRef = fileEol`。
+- `StatusBar` 右侧新增 `LF`/`CRLF` 按钮，点击切换（`handleToggleEol`）。
+- pandoc 不受影响（reader 归一化行尾、writer 恒输出 LF）。
+
 ## 涉及文件
 
 | 文件 | 改动 |
