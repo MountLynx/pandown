@@ -71,7 +71,6 @@ export function App() {
   } | null>(null);
   const [showUnsaved, setShowUnsaved] = useState(false);
   const dirtyRef = useRef(false);
-  const allowCloseRef = useRef(false);
   const [resolvedCsl, setResolvedCsl] = useState<{
     rawPath: string;
     stylesDir: string;
@@ -212,13 +211,15 @@ export function App() {
   }, []);
 
   const finishClose = useCallback(async () => {
-    allowCloseRef.current = true;
     // Persist "last closed file" before the window actually closes.
     const path = editorRef.current?.getFilePath?.() ?? null;
     if (path) {
       await setStoredLastOpenedPath(path).catch(() => {});
     }
-    await getCurrentWindow().close();
+    // destroy() force-closes WITHOUT emitting closeRequested again — that's
+    // what the Tauri onCloseRequested wrapper would otherwise call for us, and
+    // it requires the core:window:allow-destroy permission.
+    await getCurrentWindow().destroy();
   }, []);
 
   const handleCloseChoice = useCallback(
@@ -291,11 +292,12 @@ export function App() {
   }, []);
 
   // Window close guard: intercept all close paths (✕ / Alt+F4 / Ctrl+W / menu).
+  // We always preventDefault and route through requestClose(); the actual close
+  // happens via destroy() in finishClose, which never re-emits closeRequested.
   useEffect(() => {
     let unlisten: (() => void) | null = null;
     getCurrentWindow()
       .onCloseRequested(async (e) => {
-        if (allowCloseRef.current) return; // already approved — let it close
         e.preventDefault();
         await requestClose();
       })

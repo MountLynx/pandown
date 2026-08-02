@@ -50,10 +50,11 @@
 
 - `App.tsx` 注册：`getCurrentWindow().onCloseRequested(async (e) => { e.preventDefault(); await requestClose(); })`。
   - 已核实：`Window.close()` 会发出 `closeRequested` 事件且可被 `preventDefault` 拦截（`@tauri-apps/api` 2.11 window.d.ts）。
+  - **实现要点（运行时发现）**：Tauri 的 `onCloseRequested` 包装器在 handler 执行后，若 handler **未**调 `preventDefault`，会自动调用 `window.destroy()`（需要 `core:window:allow-destroy` 权限）。因此守卫**始终** `preventDefault`，真正的关闭统一走 `destroy()`（不重新触发 closeRequested，天然无循环）。
 - `requestClose()`：
-  - 不 dirty → `allowCloseRef.current = true`；`await getCurrentWindow().close()`。
-  - dirty → 打开 `UnsavedDialog`，记录回调 `pendingCloseResolve`。
-- `onCloseRequested` 处理器：`allowCloseRef.current` 为 true 时直接放行（return，不 preventDefault），否则 preventDefault + `requestClose()`。allow 标记防止确认后再次触发时循环。
+  - 不 dirty → `await finishClose()`。
+  - dirty → 打开 `UnsavedDialog`。
+- `finishClose()`：`await` 写 `lastOpenedPath` 后调用 `getCurrentWindow().destroy()`（能力文件需含 `core:window:allow-destroy`）。
 - ✕ 按钮（`CustomTitleBar` 现有 `getCurrentWindow().close()`）、Alt+F4、任务栏关闭、菜单"关闭"、Ctrl+W 全部汇入同一路径。
 - `UnsavedDialog`（新组件，样式仿现有弹窗/CSS 变量）：标题"未保存的更改"，三按钮：
   - **保存** → `const ok = await editorRef.current?.saveFile()`；`ok` 为 true 才置 allow 标记并 `close()`。
@@ -84,6 +85,7 @@
 **能力文件**（`src-tauri/capabilities/default.json`）：
 - `windows: ["main"]` → `["*"]`（否则新窗口拿不到 dialog/store/log/os/process 等权限）。
 - 新增 `core:webview:allow-create-webview-window`（已核实权限名存在于 tauri 2.11）。
+- 新增 `core:window:allow-destroy`（关闭守卫的 `destroy()` 需要）。
 
 **文件-打开**（`Editor.tsx` `openFile`）：
 - `isFreshStart` → 现状行为：当前窗口弹 `open()` 对话框，选中后替换当前文档内容并 `setFilePath`。

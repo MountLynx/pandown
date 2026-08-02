@@ -1135,6 +1135,7 @@ git commit -m "feat(app): multi-window open/new + autosave timer in Editor"
     "core:window:allow-unmaximize",
     "core:window:allow-is-maximized",
     "core:window:allow-close",
+    "core:window:allow-destroy",
     "core:window:allow-set-focus",
     "core:webview:allow-create-webview-window",
     "dialog:default",
@@ -1309,7 +1310,6 @@ Add state + refs (near the other `useState` declarations):
   } | null>(null);
   const [showUnsaved, setShowUnsaved] = useState(false);
   const dirtyRef = useRef(false);
-  const allowCloseRef = useRef(false);
 ```
 
 Add stable callbacks (after `handleSave`):
@@ -1323,13 +1323,15 @@ Add stable callbacks (after `handleSave`):
     editorRef.current?.newDocument();
   }, []);
 
+  // destroy() force-closes WITHOUT emitting closeRequested again — the Tauri
+  // onCloseRequested wrapper would otherwise call it for us (needing
+  // core:window:allow-destroy), and it never re-enters the guard.
   const finishClose = useCallback(async () => {
-    allowCloseRef.current = true;
     const path = editorRef.current?.getFilePath?.() ?? null;
     if (path) {
       await setStoredLastOpenedPath(path).catch(() => {});
     }
-    await getCurrentWindow().close();
+    await getCurrentWindow().destroy();
   }, []);
 
   const handleCloseChoice = useCallback(
@@ -1358,11 +1360,12 @@ Add effects:
 
 ```ts
   // Window close guard: intercept all close paths (✕ / Alt+F4 / Ctrl+W / menu).
+  // Always preventDefault and route through requestClose(); the actual close
+  // happens via destroy() in finishClose, which never re-emits closeRequested.
   useEffect(() => {
     let unlisten: (() => void) | null = null;
     getCurrentWindow()
       .onCloseRequested(async (e) => {
-        if (allowCloseRef.current) return; // already approved — let it close
         e.preventDefault();
         await requestClose();
       })
