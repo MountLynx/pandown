@@ -29,6 +29,7 @@
 
 - 抽出共享常量 `START_DOC = "# Untitled\n\nStart writing…\n"`（放 `lib/file-settings.ts`，App 与 Editor 共用）。
 - 新增 `savedSnapshotRef: string`：文档初始、打开、保存、自动保存后，记录 `view.state.doc.toString()`。
+- **实现要点（运行时发现）**：CodeMirror 会把 CRLF（`\r\n`）归一化为 LF（文档创建与 dispatch 插入都会）。因此快照必须取**归一化后的真实文档文本**（`view.state.doc.toString()`），而不是读入的原始字符串——否则打开 CRLF 文件会被误判为 dirty。`applyLoadedDocument` 在 dispatch 后读取视图文本作快照；启动恢复路径在视图创建后覆盖 `savedSnapshotRef`。
 - `isDirty`（state）派生自现有 `updateListener`：`update.state.doc.toString() !== savedSnapshotRef.current`。启动 start 文档时快照即 start 内容，故未动则 `isDirty === false`。
 - `isFreshStart = !filePath && !isDirty`。
 - `handleSave` 改为返回 `Promise<boolean>`（写入成功返回 true；未命名文档弹另存框、用户取消返回 false），供关闭流程判断。

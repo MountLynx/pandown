@@ -197,6 +197,35 @@ describe("Editor open / new with fresh-state decision", () => {
       expect(onFilePathChange).toHaveBeenCalledWith("last.md"),
     );
   });
+
+  it("stays clean when opening a CRLF file (line-ending normalization)", async () => {
+    const { ref, onDirtyChange } = renderEditor();
+    await waitFor(() => expect(ref.current).not.toBeNull());
+    mockOpen.mockResolvedValue("C:\\docs\\crlf.md");
+    mockInvoke.mockImplementation((cmd: string) => {
+      if (cmd === "default_export_profiles") return Promise.resolve([]);
+      if (cmd === "read_file") return Promise.resolve("# Title\r\n\r\nBody\r\n");
+      return Promise.resolve(undefined);
+    });
+    await act(async () => {
+      await ref.current!.openFile();
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+    });
+    expect(onDirtyChange).not.toHaveBeenCalledWith(true);
+  });
+
+  it("stays clean when mounting with a CRLF initialDoc (startup restore)", async () => {
+    const { onDirtyChange } = renderEditor({
+      initialDoc: "# Title\r\n\r\nBody\r\n",
+      initialFilePath: "C:\\docs\\crlf.md",
+    });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+    });
+    expect(onDirtyChange).not.toHaveBeenCalledWith(true);
+  });
 });
 
 describe("Editor autosave", () => {

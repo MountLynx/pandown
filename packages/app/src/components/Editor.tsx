@@ -206,7 +206,9 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
       }
       setFilePath(path);
       notifyFilePath(path);
-      markClean(content);
+      // Snapshot the ACTUAL doc text — CodeMirror normalizes CRLF → LF, so the
+      // raw `content` string would leave the doc spuriously dirty.
+      markClean(view ? view.state.doc.toString() : content);
       setStoredLastOpenedPath(path).catch(() => {});
     },
     [view, notifyFilePath, markClean],
@@ -332,6 +334,9 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
         ],
       }),
     });
+    // CodeMirror normalizes line endings (CRLF → LF); snapshot the ACTUAL
+    // document text so a loaded CRLF file isn't spuriously marked dirty.
+    savedSnapshotRef.current = v.state.doc.toString();
     setView(v);
     extractHeadingsFromView(v);
     return () => v.destroy();
