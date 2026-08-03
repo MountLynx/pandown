@@ -4,7 +4,7 @@ import { useSelectionHighlightSync } from "./selection-highlight-sync.ts";
 import type { SourceSelectionSegment } from "./selection-map.ts";
 import { collectMappedElements } from "./preview-scroll-sync.ts";
 
-const HIGHLIGHT = "var(--focus-highlight)";
+const HIGHLIGHT = "var(--selection-highlight)";
 
 /** 构造 shadow host + 行 span 结构（模拟渲染端输出）。 */
 function mountPreview(html: string) {

@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type { EditorView } from "@codemirror/view";
 
 /**
- * 专注模式/选区联动的高亮色：引用 app 侧 editor.css 的 `--focus-highlight`
- * 变量（与内置 diff 工具的 `.cursor-highlight-line` 统一）。自定义属性可穿透
+ * 专注模式的高亮色：引用 app 侧 editor.css 的 `--focus-highlight` 变量
+ * （与内置 diff 工具的 `.cursor-highlight-line` 统一）。自定义属性可穿透
  * shadow DOM，内联样式在宿主文档继承 :root 变量。
  */
 export const FOCUS_HIGHLIGHT = "var(--focus-highlight)";

@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useRef, type RefObject } from "react";
-import {
-  FOCUS_HIGHLIGHT,
-  isMappingFresh,
-  type LineMappedElement,
-} from "./preview-scroll-sync.ts";
+import { isMappingFresh, type LineMappedElement } from "./preview-scroll-sync.ts";
 import {
   buildSelectionRanges,
   lineRangeToElements,
@@ -13,6 +9,10 @@ import type { CitationRenderer } from "@pandown/editor";
 
 /** CSS.highlights 注册名；preview-css.ts 里的 ::highlight 规则对应。 */
 export const SELECTION_HIGHLIGHT_NAME = "pandown-selection-map";
+
+/** 降级路径的整行高亮色：比专注模式的 `--focus-highlight` 更深，与编辑器
+ *  `.cm-selectionBackground`（#D4E2F5）一致，两者同时开启时可区分。 */
+const SELECTION_HIGHLIGHT = "var(--selection-highlight)";
 
 export interface SelectionHighlightSyncOptions {
   /** 是否启用（设置开关 + 实时预览）。 */
@@ -63,7 +63,7 @@ export function useSelectionHighlightSync({
       const fromLine = Math.min(...selection.map((s) => s.line));
       const toLine = Math.max(...selection.map((s) => s.line));
       const els = lineRangeToElements(mapped, fromLine, toLine);
-      for (const el of els) el.style.backgroundColor = FOCUS_HIGHLIGHT;
+      for (const el of els) el.style.backgroundColor = SELECTION_HIGHLIGHT;
       highlightedRef.current = els;
     }
   }, [enabled, selection, mappedRef, citationRenderer]);

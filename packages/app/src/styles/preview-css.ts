@@ -6,9 +6,10 @@ html { color: #1a1a1a; background-color: #fdfdfd; }
 
 /* 选区联动强调（CSS Custom Highlight API）：编辑区选中 → 预览对应文字。
    由 app 侧 CSS.highlights 注册同名 Highlight；旧引擎无此 API 时该规则
-   不生效（app 降级为整行行内样式）。 */
+   不生效（app 降级为整行行内样式）。颜色用 --selection-highlight——与
+   编辑器选区色一致，比专注模式的 --focus-highlight 更深，可同时开启。 */
 ::highlight(pandown-selection-map) {
-  background-color: var(--focus-highlight);
+  background-color: var(--selection-highlight);
 }
 
 body {

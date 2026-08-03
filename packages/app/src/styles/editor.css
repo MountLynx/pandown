@@ -40,6 +40,10 @@
      （@pandown/editor 的 pandownFocusMode 主题）与预览对应块内联样式共用。 */
   --focus-highlight: rgba(241, 245, 249, 0.75);
 
+  /* 选区联动高亮色：与编辑器 .cm-selectionBackground（#D4E2F5）一致，
+     比专注模式更深——两者可同时开启且能区分。 */
+  --selection-highlight: #d4e2f5;
+
   /* Shadows */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.06);

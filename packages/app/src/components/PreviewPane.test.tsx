@@ -96,7 +96,7 @@ describe("PreviewPane selection highlight", () => {
   });
   afterEach(cleanup);
 
-  const HIGHLIGHT = "var(--focus-highlight)";
+  const HIGHLIGHT = "var(--selection-highlight)";
 
   it("highlights the preview lines covered by the editor selection", async () => {
     const view = makeView("第一行\n第二行\n第三行");
