@@ -154,8 +154,7 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
     savedHintTimerRef.current = setTimeout(() => setSavedHint(null), 2000);
   }, []);
 
-  const editorState = usePandownEditor(view);
-  const activeState = editorState;
+  const activeState = usePandownEditor(view);
 
   // Derived dirty state. No setState happens inside CodeMirror listeners (that
   // would loop under React 19's act); the editor-react bridge store drives

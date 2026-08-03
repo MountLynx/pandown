@@ -49,7 +49,8 @@ export function PreviewPane({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // 滚动同步：默认开启，仅实时预览可用；专注模式开启时整体让位给光标驱动
+  // 滚动同步：默认开启，仅实时预览可用；专注模式只负责高亮（useFocusModeSync），
+  // 不参与滚动——预览位置始终由同步滚动维护
   const [syncEnabled, setSyncEnabled] = useState(true);
   const mappedRef = useRef<LineMappedElement[]>([]);
   const alignFromEditorRef = useRef<() => void>(() => {});
@@ -70,8 +71,8 @@ export function PreviewPane({
   const syncActive = syncEnabled && mode === "live";
 
   /** Initialise shadow root once. 必须在依赖 shadowRoot 的 hooks 之前声明：
-   * 同一提交内 effect 按声明顺序执行，selectionchange 等监听挂载时 shadow
-   * root 必须已就绪，否则会因 `if (!root) return` 跳过且依赖不变永不重挂。 */
+   * 同一提交内 effect 按声明顺序执行，writePreview 首次被调用前 root 必须已
+   * 就绪，否则会因 `if (!root) return` 跳过且依赖不变永不重挂。 */
   useEffect(() => {
     if (hostRef.current && !shadowRootRef.current) {
       shadowRootRef.current = hostRef.current.attachShadow({ mode: "open" });
