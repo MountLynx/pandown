@@ -17,6 +17,10 @@ const citationSettings: CitationSettings = {
 const fileSettings: FileSettings = {
   autosaveEnabled: true,
   autosaveIntervalSec: 60,
+  showLineNumbers: false,
+  lineSpacing: 1.5,
+  focusMode: false,
+  selectionHighlight: true,
 };
 
 function renderPanel(
@@ -53,6 +57,88 @@ describe("SettingsPanel file section", () => {
     expect(onSaveFileSettings).toHaveBeenCalledWith({
       autosaveEnabled: false,
       autosaveIntervalSec: 60,
+      showLineNumbers: false,
+      lineSpacing: 1.5,
+      focusMode: false,
+      selectionHighlight: true,
+    });
+  });
+});
+
+describe("SettingsPanel selection highlight", () => {
+  afterEach(cleanup);
+
+  it("renders the selection-highlight checkbox with the stored value", () => {
+    renderPanel({
+      fileSettings: { ...fileSettings, selectionHighlight: false },
+    });
+    expect(screen.getByLabelText("选区联动高亮")).not.toBeChecked();
+  });
+
+  it("toggling selection highlight reports the new settings", () => {
+    const { onSaveFileSettings } = renderPanel();
+    screen.getByLabelText("选区联动高亮").click();
+    expect(onSaveFileSettings).toHaveBeenCalledWith({
+      ...fileSettings,
+      selectionHighlight: false,
+    });
+  });
+});
+
+describe("SettingsPanel focus mode", () => {
+  afterEach(cleanup);
+
+  it("renders the focus-mode checkbox with the stored value", () => {
+    renderPanel({ fileSettings: { ...fileSettings, focusMode: true } });
+    expect(screen.getByLabelText("专注模式")).toBeChecked();
+  });
+
+  it("toggling focus mode reports the new settings", () => {
+    const { onSaveFileSettings } = renderPanel();
+    screen.getByLabelText("专注模式").click();
+    expect(onSaveFileSettings).toHaveBeenCalledWith({
+      ...fileSettings,
+      focusMode: true,
+    });
+  });
+});
+
+describe("SettingsPanel editor section", () => {
+  afterEach(cleanup);
+
+  it("renders the line-number checkbox with the stored value", () => {
+    renderPanel({
+      fileSettings: { ...fileSettings, showLineNumbers: true },
+    });
+    expect(screen.getByLabelText("行号显示")).toBeChecked();
+  });
+
+  it("toggling line numbers reports the new settings", () => {
+    const { onSaveFileSettings } = renderPanel();
+    screen.getByLabelText("行号显示").click();
+    expect(onSaveFileSettings).toHaveBeenCalledWith({
+      ...fileSettings,
+      showLineNumbers: true,
+    });
+  });
+
+  it("renders the line-spacing input with the stored value", () => {
+    renderPanel({ fileSettings: { ...fileSettings, lineSpacing: 2 } });
+    expect(screen.getByLabelText("行间距")).toHaveValue(2);
+  });
+
+  it("changing line spacing reports the clamped value", () => {
+    const { onSaveFileSettings } = renderPanel();
+    const input = screen.getByLabelText("行间距");
+    const setter = Object.getOwnPropertyDescriptor(
+      window.HTMLInputElement.prototype,
+      "value",
+    )!.set!;
+    setter.call(input, "2.5");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(onSaveFileSettings).toHaveBeenCalledWith({
+      ...fileSettings,
+      lineSpacing: 2.5,
     });
   });
 });

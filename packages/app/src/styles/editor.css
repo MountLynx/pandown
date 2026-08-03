@@ -31,11 +31,14 @@
   --menubar-height: 30px;
   --statusbar-height: 24px;
   --sidebar-width: 240px;
-  --editor-max-width: 780px;
 
   /* Typography */
   --font-sans: "Noto Sans SC Variable", "Noto Sans SC", "Noto Sans CJK SC", sans-serif;
   --font-mono: "JetBrains Mono", "Menlo", monospace;
+
+  /* 专注模式高亮色：diff 工具 .cursor-highlight-line、编辑器活动行
+     （@pandown/editor 的 pandownFocusMode 主题）与预览对应块内联样式共用。 */
+  --focus-highlight: rgba(241, 245, 249, 0.75);
 
   /* Shadows */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
@@ -1117,7 +1120,7 @@ html, body {
 }
 
 .cursor-highlight-line {
-  background-color: rgba(241, 245, 249, 0.75);
+  background-color: var(--focus-highlight);
 }
 
 /* ── Scrollbar ──────────────────────────────────────── */

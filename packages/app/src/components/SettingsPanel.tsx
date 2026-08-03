@@ -63,7 +63,81 @@ export function SettingsPanel({ onClose, citationSettings, onSaveCitationSetting
             />
             <SettingsRow
               label="行号显示"
-              control={<input type="checkbox" style={{ accentColor: "var(--accent)" }} />}
+              hint="在编辑器左侧显示行号"
+              control={
+                <input
+                  type="checkbox"
+                  aria-label="行号显示"
+                  checked={fileSettings.showLineNumbers}
+                  onChange={(e) =>
+                    onSaveFileSettings({
+                      ...fileSettings,
+                      showLineNumbers: e.target.checked,
+                    })
+                  }
+                  style={{ accentColor: "var(--accent)" }}
+                />
+              }
+            />
+            <SettingsRow
+              label="行间距"
+              hint="行号不同的行之间的间距；同一行的自动换行不受影响"
+              control={
+                <input
+                  type="number"
+                  aria-label="行间距"
+                  min={1}
+                  max={3}
+                  step={0.05}
+                  value={fileSettings.lineSpacing}
+                  onChange={(e) => {
+                    const v = parseFloat(e.target.value);
+                    if (!isNaN(v)) {
+                      onSaveFileSettings({
+                        ...fileSettings,
+                        lineSpacing: Math.min(3, Math.max(1, v)),
+                      });
+                    }
+                  }}
+                  style={{ width: 64, padding: "4px 8px", border: "1px solid var(--border-default)", borderRadius: 4, fontSize: 12 }}
+                />
+              }
+            />
+            <SettingsRow
+              label="专注模式"
+              hint="高亮光标所在行，并让预览跟随到对应位置"
+              control={
+                <input
+                  type="checkbox"
+                  aria-label="专注模式"
+                  checked={fileSettings.focusMode}
+                  onChange={(e) =>
+                    onSaveFileSettings({
+                      ...fileSettings,
+                      focusMode: e.target.checked,
+                    })
+                  }
+                  style={{ accentColor: "var(--accent)" }}
+                />
+              }
+            />
+            <SettingsRow
+              label="选区联动高亮"
+              hint="编辑区或预览中选中文字时，对侧对应行高亮显示（不影响实际选中与复制）"
+              control={
+                <input
+                  type="checkbox"
+                  aria-label="选区联动高亮"
+                  checked={fileSettings.selectionHighlight}
+                  onChange={(e) =>
+                    onSaveFileSettings({
+                      ...fileSettings,
+                      selectionHighlight: e.target.checked,
+                    })
+                  }
+                  style={{ accentColor: "var(--accent)" }}
+                />
+              }
             />
             <SettingsRow
               label="编辑时自动对齐表格"

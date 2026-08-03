@@ -4,6 +4,13 @@ export const previewCss = `/* ── Pandown Preview / Export Shared Styles ─�
 
 html { color: #1a1a1a; background-color: #fdfdfd; }
 
+/* 选区联动强调（CSS Custom Highlight API）：编辑区选中 → 预览对应文字。
+   由 app 侧 CSS.highlights 注册同名 Highlight；旧引擎无此 API 时该规则
+   不生效（app 降级为整行行内样式）。 */
+::highlight(pandown-selection-map) {
+  background-color: var(--focus-highlight);
+}
+
 body {
   font-family: "Noto Sans SC Variable", "Noto Sans SC", "Noto Sans CJK SC",
                "Segoe UI", sans-serif;

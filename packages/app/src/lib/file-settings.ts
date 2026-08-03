@@ -1,4 +1,8 @@
 import { load } from "@tauri-apps/plugin-store";
+import {
+  PANDOWN_LINE_SPACING_MAX,
+  PANDOWN_LINE_SPACING_MIN,
+} from "@pandown/editor";
 
 /** 初始"start 文档"内容，App 与 Editor 共用判定 fresh 状态。 */
 export const START_DOC = "# Untitled\n\nStart writing…\n";
@@ -8,11 +12,23 @@ export const AUTOSAVE_INTERVALS_SEC = [15, 30, 60, 120, 300] as const;
 export type FileSettings = {
   autosaveEnabled: boolean;
   autosaveIntervalSec: number;
+  /** 编辑器显示行号。 */
+  showLineNumbers: boolean;
+  /** 行间距（行号不同的行之间），1.0–3.0，默认 1.5。 */
+  lineSpacing: number;
+  /** 专注模式：高亮光标所在行与预览对应位置。 */
+  focusMode: boolean;
+  /** 选区联动强调：对侧高亮显示选中行（编辑区 ↔ 预览）。 */
+  selectionHighlight: boolean;
 };
 
 export const defaultFileSettings: FileSettings = {
   autosaveEnabled: true,
   autosaveIntervalSec: 60,
+  showLineNumbers: false,
+  lineSpacing: 1.5,
+  focusMode: false,
+  selectionHighlight: true,
 };
 
 export function normalizeFileSettings(value: unknown): FileSettings {
@@ -27,12 +43,31 @@ export function normalizeFileSettings(value: unknown): FileSettings {
     )
       ? s.autosaveIntervalSec
       : defaultFileSettings.autosaveIntervalSec;
+  const spacing =
+    typeof s.lineSpacing === "number" &&
+    s.lineSpacing >= PANDOWN_LINE_SPACING_MIN &&
+    s.lineSpacing <= PANDOWN_LINE_SPACING_MAX
+      ? s.lineSpacing
+      : defaultFileSettings.lineSpacing;
   return {
     autosaveEnabled:
       typeof s.autosaveEnabled === "boolean"
         ? s.autosaveEnabled
         : defaultFileSettings.autosaveEnabled,
     autosaveIntervalSec: interval,
+    showLineNumbers:
+      typeof s.showLineNumbers === "boolean"
+        ? s.showLineNumbers
+        : defaultFileSettings.showLineNumbers,
+    lineSpacing: spacing,
+    focusMode:
+      typeof s.focusMode === "boolean"
+        ? s.focusMode
+        : defaultFileSettings.focusMode,
+    selectionHighlight:
+      typeof s.selectionHighlight === "boolean"
+        ? s.selectionHighlight
+        : defaultFileSettings.selectionHighlight,
   };
 }
 

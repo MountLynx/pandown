@@ -4,17 +4,23 @@ import { markdown } from "@codemirror/lang-markdown";
 import { GFM } from "@lezer/markdown";
 import { pandownExtensions } from "@pandown/grammar";
 import {
+  renderLineText,
   renderPreview,
   type CitationRenderer,
   type CitationRequest,
+  type RenderPreviewOptions,
 } from "./render.ts";
 
-function render(doc: string, citationRenderer?: CitationRenderer) {
+function render(
+  doc: string,
+  citationRenderer?: CitationRenderer,
+  opts?: RenderPreviewOptions,
+) {
   const state = EditorState.create({
     doc,
     extensions: [markdown({ extensions: [GFM, pandownExtensions] })],
   });
-  return renderPreview(state, undefined, citationRenderer);
+  return renderPreview(state, undefined, citationRenderer, opts);
 }
 
 describe("renderPreview", () => {
@@ -76,6 +82,139 @@ describe("renderPreview", () => {
   it("renders $$display math$$", () => {
     const html = render("$$\\int x^2 dx$$");
     expect(html).toContain('class="math display"');
+  });
+});
+
+describe("renderPreview with includeLineData", () => {
+  const DOC = [
+    "# 标题一", // 行 1
+    "", // 2
+    "第一段内容", // 3
+    "第二行继续", // 4
+    "", // 5
+    "- 列表项", // 6
+    "", // 7
+    "> 引用", // 8
+    "", // 9
+    "```js", // 10
+    "const x = 1", // 11
+    "```", // 12
+    "", // 13
+    "| a | b |", // 14
+    "|---|---|", // 15
+    "| 1 | 2 |", // 16
+    "", // 17
+    "---", // 18
+    "", // 19
+    "最后一段", // 20
+  ].join("\n");
+
+  it("annotates block elements with 1-based data-line and data-lines", () => {
+    const html = render(DOC, undefined, { includeLineData: true });
+    expect(html).toContain('<h1 data-line="1" data-lines="1">');
+    expect(html).toContain('<p data-line="3" data-lines="2">');
+    // markdown-it 的列表项 map 含尾部空行：单行条目 data-lines 为 2
+    expect(html).toContain('<li data-line="6" data-lines="2">');
+    expect(html).toContain('<blockquote data-line="8" data-lines="1">');
+    // fence 规则把属性放在 <code> 上
+    expect(html).toContain('<pre><code data-line="10" data-lines="3"');
+    expect(html).toContain('<table data-line="14" data-lines="3">');
+    expect(html).toContain('<hr data-line="18" data-lines="1"');
+    expect(html).toContain('<p data-line="20" data-lines="1">');
+  });
+
+  it("does not annotate when includeLineData is off (default)", () => {
+    const html = render(DOC);
+    expect(html).not.toContain("data-line");
+    expect(html).not.toContain("data-lines");
+  });
+
+  it("wraps each source line of a paragraph in a data-line span", () => {
+    const html = render(DOC, undefined, { includeLineData: true });
+    expect(html).toContain(
+      '<p data-line="3" data-lines="2"><span data-line="3">第一段内容</span>\n<span data-line="4">第二行继续</span></p>',
+    );
+    expect(html).toContain(
+      '<h1 data-line="1" data-lines="1"><span data-line="1">标题一</span></h1>',
+    );
+  });
+
+  it("wraps inline structure without breaking it", () => {
+    const html = render(
+      ["", "", "**加粗** 和 `code` 与 *斜体*", ""].join("\n"),
+      undefined,
+      { includeLineData: true },
+    );
+    expect(html).toContain(
+      '<p data-line="3" data-lines="1"><span data-line="3"><strong>加粗</strong> 和 <code>code</code> 与 <em>斜体</em></span></p>',
+    );
+  });
+
+  it("does not split a span across nested inline markup", () => {
+    // 软换行在 strong 内部（深度 > 0）：不切分行 span，避免破坏嵌套结构；
+    // 整段保持单个行 span（data-line 为段首行），下一行并入同一强调内
+    const html = render("**第一行\n第二行**", undefined, { includeLineData: true });
+    expect(html).toContain(
+      '<p data-line="1" data-lines="2"><span data-line="1"><strong>第一行\n第二行</strong></span></p>',
+    );
+  });
+
+
+  it("leaves rendered text and structure unchanged", () => {
+    const plain = render(DOC);
+    const annotated = render(DOC, undefined, { includeLineData: true });
+    // 只允许注入 data-line/data-lines 属性与行 span 包裹；去掉它们后
+    // 正文与标签结构与默认输出完全一致（pandoc parity 护栏）
+    const strip = (s: string) =>
+      s
+        .replace(/<span data-line="\d+">/g, "")
+        .replace(/<\/span>/g, "")
+        .replace(/\sdata-line="[^"]*"/g, "")
+        .replace(/\sdata-lines="[^"]*"/g, "");
+    expect(strip(annotated)).toBe(plain);
+  });
+});
+
+describe("renderLineText", () => {
+  it("returns the plain text of a pure-text line unchanged", () => {
+    expect(renderLineText("第一段内容")).toBe("第一段内容");
+    expect(renderLineText("line with spaces")).toBe("line with spaces");
+  });
+
+  it("strips inline markup characters", () => {
+    expect(renderLineText("**加粗** 和 `code` 与 *斜体*")).toBe(
+      "加粗 和 code 与 斜体",
+    );
+    expect(renderLineText("[链接](url)")).toBe("链接");
+  });
+
+  it("handles list items and blockquote prefixes", () => {
+    expect(renderLineText("- 项目")).toBe("项目");
+    expect(renderLineText("> 引用")).toBe("引用");
+  });
+
+  it("decodes escaped characters and entities", () => {
+    expect(renderLineText("\\*literal\\*")).toBe("*literal*");
+    expect(renderLineText("a & b < c")).toBe("a & b < c");
+  });
+
+  it("returns an empty string for an empty line", () => {
+    expect(renderLineText("")).toBe("");
+  });
+
+  it("renders citations with the given renderer, matching the preview", () => {
+    const renderer: CitationRenderer = {
+      renderCitation: (items) =>
+        items
+          .map((item) => `(${item.id}${item.locator ? ", " + item.locator : ""})`)
+          .join("; "),
+    };
+    // 与预览一致：渲染后的作者-年份文本
+    expect(renderLineText("参见 [@smith2020, p. 5] 的结论", renderer)).toBe(
+      "参见 (smith2020, p. 5) 的结论",
+    );
+    // 无 renderer 时原样输出（与无渲染器的预览一致）
+    expect(renderLineText("参见 [@smith2020]")).toBe("参见 [@smith2020]");
   });
 });
 

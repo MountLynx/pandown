@@ -47,7 +47,15 @@ export {
 } from "./citation.ts";
 
 // Theme + Highlight
-export { pandownTheme } from "./theme.ts";
+export {
+  pandownTheme,
+  pandownLineNumbers,
+  pandownLineSpacing,
+  pandownFocusMode,
+  lineSpacingPaddingEm,
+  PANDOWN_LINE_SPACING_MIN,
+  PANDOWN_LINE_SPACING_MAX,
+} from "./theme.ts";
 export { pandownHighlightStyle } from "./highlight.ts";
 
 // Commands
@@ -69,8 +77,10 @@ export { mathHoverPlugin, findMathRanges } from "./math/index.ts";
 // Preview renderer
 export {
   renderPreview,
+  renderLineText,
   type CitationRenderer,
   type CitationRequest,
+  type RenderPreviewOptions,
 } from "./preview-renderer/index.ts";
 
 // Main editor factory

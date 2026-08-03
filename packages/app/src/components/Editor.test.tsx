@@ -41,7 +41,7 @@ function renderEditor(
   const onDirtyChange = vi.fn();
   const onFilePathChange = vi.fn();
   const onDocChange = vi.fn();
-  render(
+  const result = render(
     <Editor
       editorRef={ref as React.RefObject<EditorHandle | null>}
       onDirtyChange={onDirtyChange}
@@ -50,7 +50,7 @@ function renderEditor(
       {...props}
     />,
   );
-  return { ref, onDirtyChange, onFilePathChange, onDocChange };
+  return { ref, onDirtyChange, onFilePathChange, onDocChange, ...result };
 }
 
 describe("Editor dirty tracking", () => {
@@ -288,6 +288,81 @@ describe("Editor open / new with fresh-state decision", () => {
     });
     await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
     expect(ref.current!.getFileEol()).toBe("lf");
+  });
+});
+
+describe("Editor line numbers", () => {
+  beforeEach(() => {
+    mockInvoke.mockReset().mockImplementation((cmd: string) => {
+      if (cmd === "default_export_profiles") return Promise.resolve([]);
+      return Promise.resolve(undefined);
+    });
+  });
+  afterEach(cleanup);
+
+  it("renders a gutter when showLineNumbers is on", async () => {
+    const { container } = renderEditor({ showLineNumbers: true });
+    await waitFor(() => {
+      expect(container.querySelector(".cm-gutters")).not.toBeNull();
+    });
+    // 回归护栏：基主题曾以 .cm-gutters{display:none} 压死行号（CM 合并样式时
+    // config 靠前的主题胜出），注入的样式表里不得再出现该规则
+    const styles = Array.from(document.head.querySelectorAll("style"))
+      .map((s) => s.textContent ?? "")
+      .join("\n");
+    expect(styles).not.toMatch(/\.cm-gutters\s*\{[^}]*display:\s*none/);
+  });
+
+  it("renders no gutter when showLineNumbers is off", async () => {
+    const { container } = renderEditor({ showLineNumbers: false });
+    await waitFor(() => {
+      expect(container.querySelector(".cm-editor")).not.toBeNull();
+    });
+    expect(container.querySelector(".cm-gutters")).toBeNull();
+  });
+
+  it("toggles the gutter when the prop changes", async () => {
+    const { container, rerender } = renderEditor({ showLineNumbers: false });
+    await waitFor(() => {
+      expect(container.querySelector(".cm-editor")).not.toBeNull();
+    });
+    expect(container.querySelector(".cm-gutters")).toBeNull();
+    rerender(<Editor showLineNumbers={true} />);
+    await waitFor(() => {
+      expect(container.querySelector(".cm-gutters")).not.toBeNull();
+    });
+  });
+});
+
+describe("Editor focus mode", () => {
+  beforeEach(() => {
+    mockInvoke.mockReset().mockImplementation((cmd: string) => {
+      if (cmd === "default_export_profiles") return Promise.resolve([]);
+      return Promise.resolve(undefined);
+    });
+  });
+  afterEach(() => {
+    cleanup();
+    // CM 注入的 <style> 不会随 view.destroy 清理，跨用例残留会污染断言
+    document.head.querySelectorAll("style").forEach((s) => s.remove());
+  });
+
+  const injectedStyles = () =>
+    Array.from(document.head.querySelectorAll("style"))
+      .map((s) => s.textContent ?? "")
+      .join("\n");
+
+  it("injects the active-line highlight rule when enabled", async () => {
+    const { container } = renderEditor({ focusMode: true });
+    await waitFor(() => {
+      expect(container.querySelector(".cm-editor")).not.toBeNull();
+    });
+    // 基主题不再写 .cm-activeLine（dead rule 已删），整份配置只有这一条
+    // 活动行规则，颜色走 --focus-highlight 变量（与 diff 工具统一），无 !important。
+    // 注意：style-mod 的 StyleSet 在同一文件的用例间累积（新编辑器挂载会
+    // 重新生成含全部历史模块的样式），因此只断言"启用时存在"；
+    // "禁用时为空"由 editor 包单测 pandownFocusMode(false) === [] 覆盖。
+    expect(injectedStyles()).toContain("var(--focus-highlight)");
   });
 });
 

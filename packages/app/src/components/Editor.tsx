@@ -3,6 +3,9 @@ import { EditorView } from "@codemirror/view";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import {
   pandownEditor,
+  pandownFocusMode,
+  pandownLineNumbers,
+  pandownLineSpacing,
   setAutoAlignEnabled,
   type CitationRenderer,
 } from "@pandown/editor";
@@ -17,6 +20,7 @@ import {
   START_DOC,
   setStoredLastOpenedPath,
 } from "../lib/file-settings.ts";
+import { docRangeToLineSegments } from "../lib/selection-map.ts";
 import { buildDocumentWindowUrl } from "../lib/windows.ts";
 import { convertEol, detectEol, type Eol } from "../lib/eol.ts";
 import { StatusBar } from "./StatusBar.tsx";
@@ -47,6 +51,12 @@ interface EditorProps {
   initialFilePath?: string | null;
   autosaveEnabled?: boolean;
   autosaveIntervalSec?: number;
+  showLineNumbers?: boolean;
+  lineSpacing?: number;
+  focusMode?: boolean;
+  onToggleFocusMode?: () => void;
+  /** 选区联动强调：对侧高亮显示选中行（编辑区 ↔ 预览），全局设置。 */
+  selectionHighlight?: boolean;
   onHeadingsChange?: (headings: { level: number; text: string; from: number }[]) => void;
   onFilePathChange?: (path: string) => void;
   onDocChange?: (text: string) => void;
@@ -72,12 +82,16 @@ function openInNewWindow(path?: string): void {
   });
 }
 
-export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnabled = false, autosaveIntervalSec = 60, onHeadingsChange, onFilePathChange, editorRef, onDocChange, onDirtyChange, extensions = [], citationRenderer = null, bibliographyPath, cslPath }: EditorProps) {
+export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnabled = false, autosaveIntervalSec = 60, showLineNumbers = false, lineSpacing = 1.5, focusMode = false, onToggleFocusMode, selectionHighlight = true, onHeadingsChange, onFilePathChange, editorRef, onDocChange, onDirtyChange, extensions = [], citationRenderer = null, bibliographyPath, cslPath }: EditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   // Holds consumer-provided extensions (e.g. the citation hover tooltip).
   // Reconfigured in place so the EditorView is never recreated (which would
   // wipe the document) when the extension identity changes.
   const extensionsCompartmentRef = useRef(new Compartment());
+  // 行号 / 行间距 / 专注模式：设置面板运行时切换，同样用 Compartment 就地重配
+  const lineNumbersCompartmentRef = useRef(new Compartment());
+  const lineSpacingCompartmentRef = useRef(new Compartment());
+  const focusModeCompartmentRef = useRef(new Compartment());
   const [view, setView] = useState<EditorView | null>(null);
   const [mode, setMode] = useState<"wysiwyg" | "split">("wysiwyg");
   const [filePath, setFilePath] = useState<string | null>(initialFilePath ?? null);
@@ -346,6 +360,11 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
           pandownEditorReactBridge,
           contextMenuExtension,
           extensionsCompartmentRef.current.of([]),
+          lineNumbersCompartmentRef.current.of(
+            pandownLineNumbers(showLineNumbers),
+          ),
+          lineSpacingCompartmentRef.current.of(pandownLineSpacing(lineSpacing)),
+          focusModeCompartmentRef.current.of(pandownFocusMode(focusMode)),
           EditorView.updateListener.of((update) => {
             if (update.docChanged || update.viewportChanged) {
               extractHeadingsFromView(update.view);
@@ -373,6 +392,34 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
     });
   }, [view, extensions]);
 
+  // 行号 / 行间距：设置变化时就地重配，不重建 view
+  useEffect(() => {
+    if (!view) return;
+    view.dispatch({
+      effects: lineNumbersCompartmentRef.current.reconfigure(
+        pandownLineNumbers(showLineNumbers),
+      ),
+    });
+  }, [view, showLineNumbers]);
+
+  useEffect(() => {
+    if (!view) return;
+    view.dispatch({
+      effects: lineSpacingCompartmentRef.current.reconfigure(
+        pandownLineSpacing(lineSpacing),
+      ),
+    });
+  }, [view, lineSpacing]);
+
+  useEffect(() => {
+    if (!view) return;
+    view.dispatch({
+      effects: focusModeCompartmentRef.current.reconfigure(
+        pandownFocusMode(focusMode),
+      ),
+    });
+  }, [view, focusMode]);
+
   // Notify the parent of a startup-restored file path.
   useEffect(() => {
     if (initialFilePath) notifyFilePath(initialFilePath);
@@ -397,6 +444,26 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
     return () => clearInterval(timer);
   }, [autosaveEnabled, autosaveIntervalSec, markClean, showSavedHint]);
 
+  // 光标位置（专注模式预览跟随与状态栏共用）。用 Text#lineAt 而非对整个
+  // 文档 slice+split——长文档下每次按键/移动光标都是 O(log n) 而非 O(n)。
+  const cursorLine = view
+    ? view.state.doc.lineAt(activeState.anchor).number
+    : 1;
+  const cursorCol = view
+    ? activeState.anchor - view.state.doc.lineAt(activeState.anchor).from
+    : 0;
+
+  // 选区联动：编辑区选区 → 逐行的列区间（useMemo 保证区间值不变时引用
+  // 稳定，避免 PreviewPane 每次渲染都重应用高亮）
+  const editorSelection = useMemo(() => {
+    if (!view || !selectionHighlight) return null;
+    return docRangeToLineSegments(
+      view.state.doc,
+      activeState.anchor,
+      activeState.head,
+    );
+  }, [view, selectionHighlight, activeState.anchor, activeState.head, activeState.doc]);
+
   return (
     <>
       <div className={`pandown-editor-area ${mode === "split" ? "split-mode" : ""}`}>
@@ -405,6 +472,11 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
           <div className="pandown-preview-pane">
             <PreviewPane
               state={view.state}
+              view={view}
+              focusMode={focusMode}
+              cursorLine={cursorLine}
+              selectionHighlightEnabled={selectionHighlight}
+              editorSelection={editorSelection}
               citationRenderer={citationRenderer}
               bibliographyPath={bibliographyPath}
               cslPath={cslPath}
@@ -415,18 +487,14 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
       <StatusBar
         mode={mode}
         onToggleMode={toggleMode}
-        cursorLine={
-          activeState.doc.slice(0, activeState.anchor).split("\n").length
-        }
-        cursorCol={
-          activeState.anchor -
-          activeState.doc.lastIndexOf("\n", activeState.anchor - 1) -
-          1
-        }
+        cursorLine={cursorLine}
+        cursorCol={cursorCol}
         wordCount={activeState.doc.trim().split(/\s+/).filter(Boolean).length}
         hint={savedHint}
         fileEol={fileEol}
         onToggleEol={handleToggleEol}
+        focusMode={focusMode}
+        onToggleFocus={onToggleFocusMode}
       />
       <ExportDialog
         markdown={activeState.doc}

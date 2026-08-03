@@ -10,5 +10,8 @@
     "jsx": "react-jsx",
     "declaration": true
   },
-  "include": ["src"]
+  "include": [
+    "src",
+    "../../packages/app/src/citeproc.d.ts"
+  ]
 }

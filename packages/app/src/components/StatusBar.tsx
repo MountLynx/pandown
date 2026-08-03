@@ -9,6 +9,8 @@ interface StatusBarProps {
   hint?: string | null;
   fileEol?: Eol;
   onToggleEol?: () => void;
+  focusMode?: boolean;
+  onToggleFocus?: () => void;
 }
 
 export function StatusBar({
@@ -20,6 +22,8 @@ export function StatusBar({
   hint,
   fileEol = "lf",
   onToggleEol,
+  focusMode = false,
+  onToggleFocus,
 }: StatusBarProps) {
   return (
     <div className="pandown-statusbar">
@@ -29,6 +33,16 @@ export function StatusBar({
         {hint && <span style={{ color: "var(--text-secondary)" }}>{hint}</span>}
       </div>
       <div className="pandown-statusbar-right">
+        {onToggleFocus && (
+          <button
+            className="pandown-statusbar-btn"
+            onClick={onToggleFocus}
+            style={focusMode ? { color: "var(--accent)" } : undefined}
+            title="专注模式：高亮光标所在行与预览对应位置"
+          >
+            专注
+          </button>
+        )}
         {onToggleEol && (
           <button
             className="pandown-statusbar-btn"

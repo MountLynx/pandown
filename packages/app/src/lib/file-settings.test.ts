@@ -30,6 +30,35 @@ describe("normalizeFileSettings", () => {
     expect(ok.autosaveIntervalSec).toBe(30);
   });
 
+  it("defaults showLineNumbers to false and lineSpacing to 1.5", () => {
+    const settings = normalizeFileSettings({});
+    expect(settings.showLineNumbers).toBe(false);
+    expect(settings.lineSpacing).toBe(1.5);
+  });
+
+  it("normalizes showLineNumbers from a partial object", () => {
+    expect(normalizeFileSettings({ showLineNumbers: true }).showLineNumbers).toBe(true);
+    expect(normalizeFileSettings({ showLineNumbers: "yes" }).showLineNumbers).toBe(false);
+  });
+
+  it("accepts lineSpacing within [1, 3] and rejects out-of-range", () => {
+    expect(normalizeFileSettings({ lineSpacing: 2 }).lineSpacing).toBe(2);
+    expect(normalizeFileSettings({ lineSpacing: 0.5 }).lineSpacing).toBe(1.5);
+    expect(normalizeFileSettings({ lineSpacing: 4 }).lineSpacing).toBe(1.5);
+  });
+
+  it("defaults focusMode to false and normalizes it", () => {
+    expect(normalizeFileSettings({}).focusMode).toBe(false);
+    expect(normalizeFileSettings({ focusMode: true }).focusMode).toBe(true);
+    expect(normalizeFileSettings({ focusMode: "yes" }).focusMode).toBe(false);
+  });
+
+  it("defaults selectionHighlight to true and normalizes it", () => {
+    expect(normalizeFileSettings({}).selectionHighlight).toBe(true);
+    expect(normalizeFileSettings({ selectionHighlight: false }).selectionHighlight).toBe(false);
+    expect(normalizeFileSettings({ selectionHighlight: 0 }).selectionHighlight).toBe(true);
+  });
+
   it("exports the shared start-doc constant", () => {
     expect(START_DOC).toBe("# Untitled\n\nStart writing…\n");
   });

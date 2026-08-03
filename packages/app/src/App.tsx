@@ -284,6 +284,15 @@ export function App() {
     });
   }, []);
 
+  // 专注模式开关（状态栏按钮）：取反后走同一持久化路径
+  const handleToggleFocusMode = useCallback(() => {
+    const next = { ...fileSettings, focusMode: !fileSettings.focusMode };
+    setFileSettings(next);
+    saveStoredFileSettings(next).catch((error) => {
+      console.error("[file] failed to save settings", error);
+    });
+  }, [fileSettings]);
+
   // Clear a pending settings-save timer on unmount.
   useEffect(() => {
     return () => {
@@ -476,6 +485,11 @@ export function App() {
               initialFilePath={startupDoc.filePath}
               autosaveEnabled={fileSettings.autosaveEnabled}
               autosaveIntervalSec={fileSettings.autosaveIntervalSec}
+              showLineNumbers={fileSettings.showLineNumbers}
+              lineSpacing={fileSettings.lineSpacing}
+              focusMode={fileSettings.focusMode}
+              selectionHighlight={fileSettings.selectionHighlight}
+              onToggleFocusMode={handleToggleFocusMode}
               extensions={hoverExtension}
               citationRenderer={citationRenderer}
               bibliographyPath={
