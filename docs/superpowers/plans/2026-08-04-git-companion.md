@@ -1700,10 +1700,12 @@ git commit -m "feat(app): git sidebar tab and App wiring with save-before-action
 
 ---
 
-### Task 11: editor.css diff 标记样式
+### Task 11: editor.css diff 标记 + GitPanel 面板样式
 
 **Files:**
 - Modify: `packages/app/src/styles/editor.css`
+
+> 审查补充：Task 9 的 GitPanel 使用了 `.pandown-git-*` 类，原计划只有 diff gutter 样式——本任务同时补上面板样式（参照 `editor.css` 中 `.pandown-citation-*` 的既有风格），否则 Task 10 接线后面板无样式。
 
 - [ ] **Step 1: 加颜色变量**
 
@@ -1717,7 +1719,7 @@ git commit -m "feat(app): git sidebar tab and App wiring with save-before-action
   --diff-deleted: #cf222e;
 ```
 
-- [ ] **Step 2: 加 gutter 标记样式**
+- [ ] **Step 2: 加 diff gutter 标记样式 + GitPanel 面板样式**
 
 在文件末尾追加：
 
@@ -1754,13 +1756,134 @@ git commit -m "feat(app): git sidebar tab and App wiring with save-before-action
   height: 2px;
   background: var(--diff-deleted);
 }
+
+/* ── Git 面板（侧边栏） ──────────────────────────── */
+
+.pandown-git-panel {
+  width: var(--sidebar-width);
+  min-width: var(--sidebar-width);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border-right: 1px solid var(--border-default);
+  overflow-y: auto;
+}
+.pandown-git-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.pandown-git-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-heading);
+}
+.pandown-git-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+}
+.pandown-git-refresh:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.pandown-git-refresh:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.pandown-git-success {
+  margin: 8px 12px 0;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: rgba(45, 164, 78, 0.12);
+  color: var(--diff-added);
+  font-size: 12px;
+}
+.pandown-git-error {
+  margin: 8px 12px 0;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: rgba(207, 34, 46, 0.08);
+  color: var(--diff-deleted);
+  font-size: 12px;
+  word-break: break-all;
+}
+.pandown-git-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+}
+.pandown-git-hint {
+  margin: 0;
+  color: var(--text-secondary);
+}
+.pandown-git-repo {
+  margin: 0;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pandown-git-action {
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-heading);
+  border-radius: 4px;
+  padding: 5px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.pandown-git-action:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.pandown-git-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.pandown-git-commit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+.pandown-git-commit-input {
+  border: 1px solid var(--border-default);
+  border-radius: 4px;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-family: var(--font-sans);
+  color: var(--text-heading);
+  background: var(--bg-surface);
+}
+.pandown-git-commit-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.pandown-git-commit-actions {
+  display: flex;
+  gap: 8px;
+}
 ```
 
 - [ ] **Step 3: Commit**
 
 ```bash
 git add packages/app/src/styles/editor.css
-git commit -m "feat(app): diff gutter marker styles with CSS variables"
+git commit -m "feat(app): diff gutter marker styles and git panel styles"
 ```
 
 ---
