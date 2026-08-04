@@ -296,4 +296,20 @@ mod tests {
         assert!(!names.contains("b.md"));
         let _ = fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn commit_auto_adds_untracked_file() {
+        let dir = setup_repo("auto-add");
+        let file = write_file(&dir, "a.md", "v1\n");
+        // 不先 git_add：直接提交未跟踪文件，git_commit 应自动暂存再提交
+        git_commit(file.clone(), "first".to_string()).unwrap();
+
+        assert!(git_success(&file, &["ls-files", "--error-unmatch", "--", "a.md"]));
+        let status = git_status(file).unwrap();
+        assert!(status.has_commits);
+        assert!(status.tracked);
+        assert!(!status.staged);
+        assert!(!status.modified);
+        let _ = fs::remove_dir_all(&dir);
+    }
 }
