@@ -38,6 +38,9 @@ export function GitPanel({
 
   const name = filePath ? basename(filePath) : "";
   const openCommit = () => {
+    // 预填代理：未跟踪 → "Add"（文件首次提交）；已跟踪 → "Update"。
+    // 边界：新建仓库先跟踪再提交时 tracked 已为 true → 预填 "Update"
+    // （spec 的「首次提交 Add」在此时有歧义，接受该行为）。
     const prefix = status?.tracked ? "Update" : "Add";
     setMessage(`${prefix} ${name}`);
     setComposing(true);
@@ -132,14 +135,16 @@ export function GitPanel({
             ) : (
               <>
                 <p className="pandown-git-hint">{changeText}</p>
-                <button
-                  type="button"
-                  className="pandown-git-action"
-                  disabled={busy}
-                  onClick={onStage}
-                >
-                  暂存
-                </button>
+                {status.modified && (
+                  <button
+                    type="button"
+                    className="pandown-git-action"
+                    disabled={busy}
+                    onClick={onStage}
+                  >
+                    暂存
+                  </button>
+                )}
                 <button
                   type="button"
                   className="pandown-git-action"

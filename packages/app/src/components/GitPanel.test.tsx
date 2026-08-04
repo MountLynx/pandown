@@ -110,6 +110,12 @@ describe("GitPanel", () => {
     expect(screen.getByText("已暂存")).toBeInTheDocument();
   });
 
+  it("hides stage for staged-only files but keeps commit", () => {
+    renderPanel({ status: { ...baseStatus, tracked: true, staged: true } });
+    expect(screen.queryByRole("button", { name: "暂存" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "提交" })).toBeInTheDocument();
+  });
+
   it("shows staged + modified change text", () => {
     renderPanel({
       status: { ...baseStatus, tracked: true, staged: true, modified: true },
