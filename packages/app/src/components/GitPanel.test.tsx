@@ -103,6 +103,20 @@ describe("GitPanel", () => {
     expect(onCommit).toHaveBeenCalledWith("Update note.md");
   });
 
+  it("shows staged-only change text", () => {
+    renderPanel({
+      status: { ...baseStatus, tracked: true, staged: true },
+    });
+    expect(screen.getByText("已暂存")).toBeInTheDocument();
+  });
+
+  it("shows staged + modified change text", () => {
+    renderPanel({
+      status: { ...baseStatus, tracked: true, staged: true, modified: true },
+    });
+    expect(screen.getByText("已暂存，有未暂存修改")).toBeInTheDocument();
+  });
+
   it("displays error and success messages", () => {
     renderPanel({ error: "commit failed", success: "已暂存" });
     expect(screen.getByText("commit failed")).toBeInTheDocument();
@@ -116,10 +130,39 @@ describe("GitPanel", () => {
     expect(onCommit).not.toHaveBeenCalled();
   });
 
+  it("disables the confirm button while the commit message is empty", () => {
+    renderPanel({ status: { ...baseStatus, tracked: true, modified: true } });
+    fireEvent.click(screen.getByRole("button", { name: "提交" }));
+    const input = screen.getByLabelText("提交信息") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "" } });
+    expect(
+      (screen.getByRole("button", { name: "确认提交" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
   it("disables action buttons while busy", () => {
     renderPanel({ status: { ...baseStatus, repo: null }, busy: true });
     expect(
       (screen.getByRole("button", { name: "在此目录创建仓库" }) as HTMLButtonElement).disabled,
     ).toBe(true);
+  });
+
+  it("disables stage and commit buttons while busy", () => {
+    renderPanel({
+      status: { ...baseStatus, tracked: true, modified: true },
+      busy: true,
+    });
+    expect(
+      (screen.getByRole("button", { name: "暂存" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(
+      (screen.getByRole("button", { name: "提交" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+  });
+
+  it("calls onRefresh when the refresh button is clicked", () => {
+    const { onRefresh } = renderPanel();
+    fireEvent.click(screen.getByRole("button", { name: "刷新" }));
+    expect(onRefresh).toHaveBeenCalled();
   });
 });
