@@ -193,8 +193,11 @@ export function GitPanel({
                 <p className="pandown-git-hint">暂无提交记录</p>
               ) : (
                 <ul className="pandown-git-history-list">
-                  {commits.map((commit) => (
-                    <li key={commit.hash} className="pandown-git-history-item">
+                  {commits.map((commit, index) => (
+                    <li
+                      key={`${commit.hash}-${index}`}
+                      className="pandown-git-history-item"
+                    >
                       <span className="pandown-git-history-subject">
                         {commit.subject}
                       </span>
