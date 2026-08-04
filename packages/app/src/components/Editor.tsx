@@ -583,6 +583,7 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
         open={diffTarget !== null}
         onCancel={() => setDiffTarget(null)}
         onConfirm={handleConfirmDiff}
+        lineSpacing={lineSpacing}
       />
     </>
   );

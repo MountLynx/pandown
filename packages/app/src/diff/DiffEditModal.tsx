@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { DiffEditor } from "./DiffEditorPanel.tsx";
-import { mergeToParagraphs } from "./textProcessor.ts";
+import { mergeToParagraphs, processText } from "./textProcessor.ts";
 
 export type ParagraphStyle = "line" | "paragraph";
 
@@ -11,6 +11,8 @@ export interface DiffEditModalProps {
   onCancel: () => void;
   /** 确认：以指定段落样式替换选中区域 */
   onConfirm: (text: string, style: ParagraphStyle) => void;
+  /** 行距（与主编辑区一致，透传给双栏编辑器）。 */
+  lineSpacing?: number;
 }
 
 /**
@@ -23,16 +25,17 @@ export function DiffEditModal({
   open,
   onCancel,
   onConfirm,
+  lineSpacing = 1.5,
 }: DiffEditModalProps) {
   const [rightText, setRightText] = useState(initialText);
   const [style, setStyle] = useState<ParagraphStyle>("line");
   const rightTextRef = useRef(initialText);
   rightTextRef.current = rightText;
 
-  // 每次打开时重置右栏文本与样式
+  // 每次打开时重置右栏文本（自动行句化，与左栏原文形成转换差异）与样式
   useEffect(() => {
     if (open) {
-      setRightText(initialText);
+      setRightText(processText(initialText));
       setStyle("line");
     }
   }, [open, initialText]);
@@ -89,7 +92,9 @@ export function DiffEditModal({
         <div className="pd-diff-modal-body">
           <DiffEditor
             initialText={initialText}
+            rightInitialText={processText(initialText)}
             onTextChange={setRightText}
+            lineSpacing={lineSpacing}
           />
         </div>
       </div>

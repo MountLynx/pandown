@@ -8,6 +8,7 @@ import {
 } from "@codemirror/view";
 import { EditorState, Compartment } from "@codemirror/state";
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
+import { pandownLineSpacing } from "@pandown/editor";
 import type { EditorSide, DiffLevel } from "./types.ts";
 import {
   diffFieldA,
@@ -32,6 +33,8 @@ interface EditorPanelProps {
   diffLevel: DiffLevel;
   viewRef: React.MutableRefObject<EditorView | null>;
   autoConvert: boolean;
+  /** 行距（与主编辑区一致，pandownLineSpacing 同款语义）。 */
+  lineSpacing: number;
 }
 
 /**
@@ -47,6 +50,7 @@ export function DiffEditorPanel({
   diffLevel,
   viewRef,
   autoConvert,
+  lineSpacing,
 }: EditorPanelProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const editorViewRef = useRef<EditorView | null>(null);
@@ -101,16 +105,12 @@ export function DiffEditorPanel({
           updateListener,
           ...(side === "left" ? [diffFieldA] : [diffFieldB]),
           wrapCompartment.of(wordWrap ? EditorView.lineWrapping : []),
+          // 行距与主编辑区一致（替换原硬编码 lineHeight 1.6）
+          pandownLineSpacing(lineSpacing),
           EditorView.theme({
             "&": {
               height: "100%",
               fontSize: "14px",
-            },
-            ".cm-line": {
-              lineHeight: "1.6",
-            },
-            ".cm-gutters": {
-              lineHeight: "1.6",
             },
             // 增强选区颜色，确保在任意背景色上都显眼
             "&.cm-focused .cm-selectionBackground": {
@@ -174,16 +174,24 @@ export function DiffEditorPanel({
 /**
  * 双栏 diff 编辑器：左右各一个 CodeMirror，diff 高亮 + 滚动/光标联动。
  * 左栏为选中原文（可改），右栏为改后文本，右栏变化实时通知父级。
+ * rightInitialText：右栏初始文本（默认与左栏相同）——进入工具时自动
+ * 行句化由调用方传入 processText(原文) 实现。
  */
 export function DiffEditor({
   initialText,
   onTextChange,
+  lineSpacing = 1.5,
+  rightInitialText,
 }: {
   initialText: string;
   onTextChange: (textB: string) => void;
+  /** 行距（与主编辑区一致）。 */
+  lineSpacing?: number;
+  /** 右栏初始文本；缺省时与左栏相同。 */
+  rightInitialText?: string;
 }) {
   const [textA, setTextA] = useState(initialText);
-  const [textB, setTextB] = useState(initialText);
+  const [textB, setTextB] = useState(rightInitialText ?? initialText);
   const [diffLevel, setDiffLevel] = useState<DiffLevel>("word");
   const [wordWrap, setWordWrap] = useState(true);
   const [autoConvert, setAutoConvert] = useState(true);
@@ -291,6 +299,7 @@ export function DiffEditor({
           diffLevel={diffLevel}
           viewRef={leftRef}
           autoConvert={autoConvert}
+          lineSpacing={lineSpacing}
         />
         <DiffEditorPanel
           side="right"
@@ -301,6 +310,7 @@ export function DiffEditor({
           diffLevel={diffLevel}
           viewRef={rightRef}
           autoConvert={autoConvert}
+          lineSpacing={lineSpacing}
         />
       </div>
     </div>
