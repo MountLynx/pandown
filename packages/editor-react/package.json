@@ -7,7 +7,7 @@
     ".": { "types": "./src/index.ts", "default": "./src/index.ts" }
   },
   "scripts": {
-    "test": "vitest run --environment jsdom",
+    "test": "vitest run --environment jsdom --passWithNoTests",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -4,8 +4,8 @@
   "scripts": {
     "dev": "pnpm --filter @pandown/desktop dev",
     "build": "pnpm --filter @pandown/desktop build",
-    "test": "pnpm -r --filter './packages/*' test",
-    "typecheck": "pnpm -r --filter './packages/*' typecheck",
+    "test": "pnpm -r --filter \"./packages/*\" test",
+    "typecheck": "pnpm -r --filter \"./packages/*\" typecheck",
     "tauri": "pnpm exec tauri",
     "tauri:dev": "pnpm exec tauri dev",
     "tauri:build": "pnpm exec tauri build"
