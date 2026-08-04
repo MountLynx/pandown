@@ -34,7 +34,7 @@
 **Files:**
 - Modify: `src-tauri/src/commands/git.rs`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 在 `src-tauri/src/commands/git.rs` 的 `mod tests` 内（现有最后一个测试之后）追加：
 
@@ -109,12 +109,12 @@
 
 > 注：`git_commit` 对已跟踪文件直接 `git commit -m <msg> -- <file>`，无需每次先 add（测试中连续修改同一文件再 commit 即可）。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `cd src-tauri && cargo test`
 Expected: 编译失败（`git_log` 未定义）。
 
-- [ ] **Step 3: 实现 git_log**
+- [x] **Step 3: 实现 git_log**
 
 在 `git_diff` 函数之后追加：
 
@@ -176,12 +176,12 @@ pub fn git_log(file_path: String, limit: Option<usize>) -> Result<Vec<CommitInfo
 
 > 注意：`limit_str` 必须先绑定再进数组（`&limit.to_string()` 临时值会在语句结束即释放，borrow 会报错）。
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run: `cd src-tauri && cargo test`
 Expected: 全部 PASS（原 10 个 git 测试 + 新 4 个 + preview.rs 7 个 = 21）。
 
-- [ ] **Step 5: 注册命令到 lib.rs**
+- [x] **Step 5: 注册命令到 lib.rs**
 
 `src-tauri/src/lib.rs` 的 `invoke_handler` 中，在 `commands::git::git_diff,` 之后追加：
 
@@ -189,7 +189,7 @@ Expected: 全部 PASS（原 10 个 git 测试 + 新 4 个 + preview.rs 7 个 = 2
             commands::git::git_log,
 ```
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src-tauri/src/commands/git.rs src-tauri/src/lib.rs
@@ -202,12 +202,12 @@ git commit -m "feat(git): rust git_log command returning single-file commit hist
 
 **Files:** 无（只跑命令）
 
-- [ ] **Step 1: cargo test 全绿**
+- [x] **Step 1: cargo test 全绿**
 
 Run: `cd src-tauri && cargo test`
 Expected: 21/21 PASS。
 
-- [ ] **Step 2: cargo check**
+- [x] **Step 2: cargo check**
 
 Run: `cd src-tauri && cargo check`
 Expected: 无错误、无警告。
@@ -220,7 +220,7 @@ Expected: 无错误、无警告。
 - Modify: `packages/app/src/lib/use-git.ts`
 - Modify: `packages/app/src/lib/use-git.test.ts`
 
-- [ ] **Step 1: 更新既有测试（git_log mock + commits 断言）**
+- [x] **Step 1: 更新既有测试（git_log mock + commits 断言）**
 
 `packages/app/src/lib/use-git.test.ts` 改动：
 
@@ -275,12 +275,12 @@ const repoCommits: GitCommit[] = [
 
 > 注意：竞态测试里 A 路径的 git_status 挂起时，Promise.all 意味着 A 的 git_diff/git_log 也挂起——mockImplementation 需对 A 的**三个命令**都返回受控 promise（或至少保证 A 组整体晚于 B 组 resolve）。简化做法：A 的 git_status 返回挂起 promise，A 的 git_diff/git_log 直接 resolve（Promise.all 仍等 git_status）；resolve A 的 git_status 后 A 组完成，但 refreshId 已过期 → 全部丢弃。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `cd packages/app && pnpm vitest run --environment jsdom src/lib/use-git.test.ts`
 Expected: FAIL（`commits` 不存在于 hook 返回值）。
 
-- [ ] **Step 3: 实现 commits 状态**
+- [x] **Step 3: 实现 commits 状态**
 
 `packages/app/src/lib/use-git.ts` 改动：
 
@@ -340,17 +340,17 @@ export interface GitCommit {
     commits,
 ```
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run: `cd packages/app && pnpm vitest run --environment jsdom src/lib/use-git.test.ts`
 Expected: 全部 PASS（原 7 + 调整后断言）。
 
-- [ ] **Step 5: typecheck + 回归**
+- [x] **Step 5: typecheck + 回归**
 
 Run: `cd packages/app && pnpm typecheck && pnpm test`
 Expected: typecheck 干净；app 套件 207/207（无新增测试数变化，均为既有测试修改）。
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/app/src/lib/use-git.ts packages/app/src/lib/use-git.test.ts
@@ -365,7 +365,7 @@ git commit -m "feat(app): fetch commit history in useGit parallel refresh"
 - Modify: `packages/app/src/components/GitPanel.tsx`
 - Modify: `packages/app/src/components/GitPanel.test.tsx`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `packages/app/src/components/GitPanel.test.tsx` 改动：
 
@@ -408,12 +408,12 @@ const repoCommits: GitCommit[] = [
   });
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `cd packages/app && pnpm vitest run --environment jsdom src/components/GitPanel.test.tsx`
 Expected: FAIL（`commits` prop 不存在）。
 
-- [ ] **Step 3: 实现历史分区**
+- [x] **Step 3: 实现历史分区**
 
 `packages/app/src/components/GitPanel.tsx` 改动：
 
@@ -462,17 +462,17 @@ Expected: FAIL（`commits` prop 不存在）。
 
 > 历史分区位于仓库存在分支内部，无 repo 时整个分支不渲染 → 隐藏条件天然满足。
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run: `cd packages/app && pnpm vitest run --environment jsdom src/components/GitPanel.test.tsx`
 Expected: 全部 PASS（原 17 + 新 3 = 20）。
 
-- [ ] **Step 5: typecheck**
+- [x] **Step 5: typecheck**
 
 Run: `cd packages/app && pnpm typecheck`
 Expected: 无错误。
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/app/src/components/GitPanel.tsx packages/app/src/components/GitPanel.test.tsx
@@ -487,7 +487,7 @@ git commit -m "feat(app): commit history section in git panel"
 - Modify: `packages/app/src/App.tsx`
 - Modify: `packages/app/src/styles/editor.css`
 
-- [ ] **Step 1: App.tsx 传 commits prop**
+- [x] **Step 1: App.tsx 传 commits prop**
 
 `packages/app/src/App.tsx` 的 GitPanel 渲染处（`onRefresh={git.refreshNow}` 之后）追加：
 
@@ -495,7 +495,7 @@ git commit -m "feat(app): commit history section in git panel"
             commits={git.commits ?? []}
 ```
 
-- [ ] **Step 2: editor.css 追加历史分区样式**
+- [x] **Step 2: editor.css 追加历史分区样式**
 
 `packages/app/src/styles/editor.css` 文件末尾（`.pandown-git-commit-actions` 块之后）追加：
 
@@ -552,12 +552,12 @@ git commit -m "feat(app): commit history section in git panel"
 }
 ```
 
-- [ ] **Step 3: typecheck + 回归**
+- [x] **Step 3: typecheck + 回归**
 
 Run: `cd packages/app && pnpm typecheck && pnpm test`
 Expected: typecheck 干净；207/207 + 新 3 = 210 全部 PASS。
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add packages/app/src/App.tsx packages/app/src/styles/editor.css
@@ -570,29 +570,29 @@ git commit -m "feat(app): wire commit history prop and styles"
 
 **Files:** 无（只跑命令）
 
-- [ ] **Step 1: TS 全量测试**
+- [x] **Step 1: TS 全量测试**
 
 Run: `pnpm test`
 Expected: 全部包 PASS（app 210 / editor 102 / grammar 5；editor-react passWithNoTests）。
 
-- [ ] **Step 2: TS 全量 typecheck**
+- [x] **Step 2: TS 全量 typecheck**
 
 Run: `pnpm typecheck`
 Expected: 无错误。
 
-- [ ] **Step 3: Rust 验证**
+- [x] **Step 3: Rust 验证**
 
 Run: `cd src-tauri && cargo test && cargo check`
 Expected: 21/21 PASS、无警告。
 
-- [ ] **Step 4: 手动验证（`pnpm tauri:dev`）**
+- [x] **Step 4: 手动验证（`pnpm tauri:dev`）**
 
 1. 打开位于 git 仓库内、有多次提交的文件 → Git 面板底部「历史」显示最近 20 条：短 hash（等宽）+ 提交信息 + 相对时间
 2. 修改并提交新版本 → 历史列表第一条立即更新为新提交
 3. 未跟踪文件 → 历史分区显示「暂无提交记录」
 4. 无仓库目录 → 无历史分区
 
-- [ ] **Step 5: 更新 roadmap（可选但推荐）**
+- [x] **Step 5: 更新 roadmap（可选但推荐）**
 
 `docs/roadmap.md` 的 Git 基线能力一行追加历史展示描述：
 
