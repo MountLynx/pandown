@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GitPanel } from "./GitPanel.tsx";
+import type { GitCommit } from "../lib/use-git.ts";
 import type { GitStatus } from "../lib/use-git.ts";
 
 const baseStatus: GitStatus = {
@@ -30,11 +31,17 @@ function renderPanel(props: Partial<Parameters<typeof GitPanel>[0]> = {}) {
       onStage={onStage}
       onCommit={onCommit}
       onRefresh={onRefresh}
+      commits={[]}
       {...props}
     />,
   );
   return { onInitRepo, onStage, onCommit, onRefresh };
 }
+
+const repoCommits: GitCommit[] = [
+  { hash: "abc1234", author: "Mount", date: "2 hours ago", subject: "second commit" },
+  { hash: "def5678", author: "Mount", date: "2 days ago", subject: "first commit" },
+];
 
 describe("GitPanel", () => {
   afterEach(cleanup);
@@ -170,5 +177,25 @@ describe("GitPanel", () => {
     const { onRefresh } = renderPanel();
     fireEvent.click(screen.getByRole("button", { name: "刷新" }));
     expect(onRefresh).toHaveBeenCalled();
+  });
+
+  it("renders commit history list when a repo exists", () => {
+    renderPanel({ commits: repoCommits });
+    expect(screen.getByText("历史")).toBeInTheDocument();
+    expect(screen.getByText("second commit")).toBeInTheDocument();
+    expect(screen.getByText("first commit")).toBeInTheDocument();
+    expect(screen.getByText("abc1234")).toBeInTheDocument();
+    expect(screen.getByText("2 hours ago")).toBeInTheDocument();
+  });
+
+  it("shows an empty hint when the repo has no commits for the file", () => {
+    renderPanel({ commits: [] });
+    expect(screen.getByText("历史")).toBeInTheDocument();
+    expect(screen.getByText("暂无提交记录")).toBeInTheDocument();
+  });
+
+  it("hides the history section when no repo is found", () => {
+    renderPanel({ status: { ...baseStatus, repo: null }, commits: repoCommits });
+    expect(screen.queryByText("历史")).not.toBeInTheDocument();
   });
 });

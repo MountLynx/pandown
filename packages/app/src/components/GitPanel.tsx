@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { GitBranch, RefreshCw } from "lucide-react";
-import type { GitStatus } from "../lib/use-git.ts";
+import type { GitCommit, GitStatus } from "../lib/use-git.ts";
 
 interface GitPanelProps {
   filePath: string | null;
   status: GitStatus | null;
+  /** 当前文件的 commit 历史（最近 20 条）；无 repo 或未传入时为 []。 */
+  commits?: GitCommit[];
   busy: boolean;
   error: string | null;
   success: string | null;
@@ -25,6 +27,7 @@ function basename(path: string): string {
 export function GitPanel({
   filePath,
   status,
+  commits = [],
   busy,
   error,
   success,
@@ -184,6 +187,28 @@ export function GitPanel({
                 </div>
               </div>
             )}
+            <div className="pandown-git-history">
+              <p className="pandown-git-history-title">历史</p>
+              {commits.length === 0 ? (
+                <p className="pandown-git-hint">暂无提交记录</p>
+              ) : (
+                <ul className="pandown-git-history-list">
+                  {commits.map((commit) => (
+                    <li key={commit.hash} className="pandown-git-history-item">
+                      <span className="pandown-git-history-subject">
+                        {commit.subject}
+                      </span>
+                      <span className="pandown-git-history-meta">
+                        <code className="pandown-git-history-hash">
+                          {commit.hash}
+                        </code>
+                        <span>{commit.date}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </>
         )}
       </div>
