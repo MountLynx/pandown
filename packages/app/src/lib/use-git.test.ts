@@ -134,6 +134,7 @@ describe("useGit", () => {
     const statusB: GitStatus = { ...repoStatus, repo: "C:\\repoB" };
     let resolveA!: (value: GitStatus) => void;
     let statusCalls = 0;
+    let logCalls = 0;
     mockInvoke.mockImplementation((cmd: string) => {
       if (cmd === "git_status") {
         statusCalls += 1;
@@ -145,7 +146,14 @@ describe("useGit", () => {
         return Promise.resolve(statusB);
       }
       if (cmd === "git_diff") return Promise.resolve("diffB");
-      if (cmd === "git_log") return Promise.resolve(repoCommits);
+      if (cmd === "git_log") {
+        logCalls += 1;
+        if (logCalls === 1) {
+          // A 的 git_log 返回不同数组：若竞态防护失效，commits 会被污染
+          return Promise.resolve([{ ...repoCommits[0], hash: "AAAAA" }]);
+        }
+        return Promise.resolve(repoCommits);
+      }
       return Promise.resolve(undefined);
     });
     const { result, rerender } = renderHook(
@@ -161,6 +169,8 @@ describe("useGit", () => {
     });
     expect(result.current.status).toEqual(statusB);
     expect(result.current.diffText).toBe("diffB");
+    // commits 保持 B 的结果，未被 A 的 git_log（"AAAAA"）覆盖
     expect(result.current.commits).toEqual(repoCommits);
+    expect(result.current.commits?.some((c) => c.hash === "AAAAA")).toBe(false);
   });
 });

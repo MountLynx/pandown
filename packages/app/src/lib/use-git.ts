@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 
+/** git_log 拉取的提交条数（与 Rust 侧默认一致）。 */
+const GIT_LOG_LIMIT = 20;
+
 export interface GitStatus {
   gitAvailable: boolean;
   repo: string | null;
@@ -51,7 +54,7 @@ export function useGit(filePath: string | null, refreshSignal: number) {
       const [nextStatus, nextDiff, nextCommits] = await Promise.all([
         invoke<GitStatus>("git_status", { filePath: path }),
         invoke<string>("git_diff", { filePath: path }),
-        invoke<GitCommit[]>("git_log", { filePath: path, limit: 20 }),
+        invoke<GitCommit[]>("git_log", { filePath: path, limit: GIT_LOG_LIMIT }),
       ]);
       if (id !== refreshIdRef.current) return; // 过期请求：丢弃
       setStatus(nextStatus);
