@@ -143,6 +143,34 @@ pub fn git_commit(file_path: String, message: String) -> Result<(), String> {
     Ok(())
 }
 
+/// 行级 diff 文本（前端解析用）：已跟踪且仓库有 HEAD → 对比 HEAD；
+/// 已跟踪无 HEAD（init 后只 add 未 commit）→ 对比暂存区（`git diff` 不带
+/// --cached 即工作区 vs 暂存区）；未跟踪 / 无仓库 / git 不可用 → 空串
+/// （未跟踪文件不显示 diff 标记）。
+#[tauri::command]
+pub fn git_diff(file_path: String) -> Result<String, String> {
+    if !check_git() || !Path::new(&file_path).is_file() {
+        return Ok(String::new());
+    }
+    if !git_success(&file_path, &["rev-parse", "--is-inside-work-tree"]) {
+        return Ok(String::new());
+    }
+    if !git_success(&file_path, &["ls-files", "--error-unmatch", "--", file_path.as_str()]) {
+        return Ok(String::new());
+    }
+    let has_head = git_success(&file_path, &["rev-parse", "--verify", "HEAD"]);
+    let mut args = vec!["diff", "--no-color", "--unified=0"];
+    if has_head {
+        args.push("HEAD");
+    }
+    args.extend(["--", file_path.as_str()]);
+    let out = run_git(&file_path, &args)?;
+    if !out.status.success() {
+        return Ok(String::new());
+    }
+    Ok(String::from_utf8_lossy(&out.stdout).to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -310,6 +338,34 @@ mod tests {
         assert!(status.tracked);
         assert!(!status.staged);
         assert!(!status.modified);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn git_diff_empty_when_untracked_or_no_repo() {
+        let dir = setup_repo("diff-untracked");
+        let file = write_file(&dir, "a.md", "v1\n");
+        assert_eq!(git_diff(file.clone()).unwrap(), "");
+        let _ = fs::remove_dir_all(&dir);
+
+        let plain = temp_dir("diff-plain");
+        let file2 = write_file(&plain, "b.md", "x");
+        assert_eq!(git_diff(file2).unwrap(), "");
+        let _ = fs::remove_dir_all(&plain);
+    }
+
+    #[test]
+    fn git_diff_reports_changes_vs_head() {
+        let dir = setup_repo("diff-head");
+        let file = write_file(&dir, "a.md", "line1\nline2\n");
+        git_add(file.clone()).unwrap();
+        git_commit(file.clone(), "first".to_string()).unwrap();
+
+        fs::write(dir.join("a.md"), "line1\nline2 changed\nline3\n").unwrap();
+        let diff = git_diff(file.clone()).unwrap();
+        assert!(diff.contains("@@"));
+        assert!(diff.contains("-line2"));
+        assert!(diff.contains("+line2 changed"));
         let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -14,6 +14,7 @@ pub fn run() {
             commands::git::git_init,
             commands::git::git_add,
             commands::git::git_commit,
+            commands::git::git_diff,
             commands::file::read_file,
             commands::file::write_file,
             commands::export::check_pandoc,
