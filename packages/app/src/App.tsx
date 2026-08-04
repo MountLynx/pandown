@@ -504,6 +504,7 @@ export function App() {
             onStage={() => void handleGitStage()}
             onCommit={(message) => void handleGitCommit(message)}
             onRefresh={git.refreshNow}
+            commits={git.commits ?? []}
           />
         ) : (
           <CitationPanel
