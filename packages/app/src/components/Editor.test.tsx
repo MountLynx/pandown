@@ -1,6 +1,8 @@
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EditorView } from "@codemirror/view";
+import { undo } from "@codemirror/commands";
 import { Editor, type EditorHandle } from "./Editor.tsx";
 
 const mockInvoke = vi.fn();
@@ -596,5 +598,89 @@ describe("Editor diff gutter (diffText)", () => {
     await waitFor(() => {
       expect(container.querySelector(".cm-pandown-diff-gutter")).toBeNull();
     });
+  });
+});
+
+describe("Editor context menu convert", () => {
+  beforeEach(() => {
+    mockInvoke.mockReset().mockImplementation((cmd: string) => {
+      if (cmd === "default_export_profiles") return Promise.resolve([]);
+      return Promise.resolve(undefined);
+    });
+  });
+  afterEach(cleanup);
+
+  function getView(container: HTMLElement) {
+    const view = EditorView.findFromDOM(
+      container.querySelector(".cm-content") as HTMLElement,
+    );
+    if (!view) throw new Error("EditorView not found in DOM");
+    return view;
+  }
+
+  /** 全选 + 右键打开菜单 */
+  function selectAllAndOpenMenu(container: HTMLElement) {
+    const view = getView(container);
+    view.dispatch({ selection: { anchor: 0, head: view.state.doc.length } });
+    fireEvent.contextMenu(
+      container.querySelector(".cm-content") as HTMLElement,
+    );
+    return view;
+  }
+
+  it("converts a selected paragraph to line-per-sentence", async () => {
+    const { container } = renderEditor({ initialDoc: "第一句。第二句！第三句？" });
+    const view = selectAllAndOpenMenu(container);
+    fireEvent.click(screen.getByText("转化为行句"));
+    await waitFor(() =>
+      expect(view.state.doc.toString()).toBe("第一句。\n第二句！\n第三句？"),
+    );
+  });
+
+  it("converts a line-formatted selection to a paragraph", async () => {
+    const { container } = renderEditor({ initialDoc: "第一句。\n第二句！" });
+    const view = selectAllAndOpenMenu(container);
+    fireEvent.click(screen.getByText("转化为段落"));
+    await waitFor(() =>
+      expect(view.state.doc.toString()).toBe("第一句。第二句！"),
+    );
+  });
+
+  it("does nothing when the selection is already line-formatted", async () => {
+    const { container, onDocChange } = renderEditor({
+      initialDoc: "第一句。\n第二句！",
+    });
+    const view = selectAllAndOpenMenu(container);
+    onDocChange.mockClear();
+    fireEvent.click(screen.getByText("转化为行句"));
+    await waitFor(() =>
+      expect(screen.queryByText("转化为行句")).not.toBeInTheDocument(),
+    );
+    expect(view.state.doc.toString()).toBe("第一句。\n第二句！");
+    expect(onDocChange).not.toHaveBeenCalled();
+  });
+
+  it("undo restores the original text after conversion", async () => {
+    const { container } = renderEditor({ initialDoc: "第一句。第二句！" });
+    const view = selectAllAndOpenMenu(container);
+    fireEvent.click(screen.getByText("转化为行句"));
+    await waitFor(() => expect(view.state.doc.toString()).toContain("\n"));
+    undo(view);
+    await waitFor(() =>
+      expect(view.state.doc.toString()).toBe("第一句。第二句！"),
+    );
+  });
+
+  it("disables both convert items without a selection", async () => {
+    const { container } = renderEditor();
+    fireEvent.contextMenu(
+      container.querySelector(".cm-content") as HTMLElement,
+    );
+    expect(
+      (screen.getByText("转化为行句") as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(
+      (screen.getByText("转化为段落") as HTMLButtonElement).disabled,
+    ).toBe(true);
   });
 });

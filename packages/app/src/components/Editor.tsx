@@ -30,6 +30,10 @@ import { PreviewPane } from "./PreviewPane.tsx";
 import { ExportDialog } from "./ExportDialog.tsx";
 import { DiffEditModal, type ParagraphStyle } from "../diff/DiffEditModal.tsx";
 import {
+  mergeToParagraphs,
+  processText,
+} from "../diff/textProcessor.ts";
+import {
   EditorContextMenu,
   type ContextMenuState,
 } from "./EditorContextMenu.tsx";
@@ -363,6 +367,25 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
     view.focus();
   }, [view, diffTarget]);
 
+  // 右键「转化为行句/段落」：选区 → 转换函数（与内置 diff 编辑器同一实现）→
+  // 无变化跳过（零操作、不产生 undo 历史）→ dispatch（可 Ctrl+Z 撤销）
+  const handleConvertSelection = useCallback(
+    (convert: (text: string) => string) => {
+      if (!view) return;
+      const { from, to } = view.state.selection.main;
+      if (from === to) return; // 空选区（菜单项已禁用，双保险）
+      const selected = view.state.doc.sliceString(from, to);
+      const converted = convert(selected);
+      if (converted === selected) return; // 已是目标格式：零操作
+      view.dispatch({
+        changes: { from, to, insert: converted },
+        selection: { anchor: from, head: from + converted.length },
+      });
+      view.focus();
+    },
+    [view],
+  );
+
   // Create editor
   useEffect(() => {
     if (!containerRef.current) return;
@@ -552,6 +575,8 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
           const to = Math.max(sel.from, sel.to);
           openDiffEditRef.current(view.state.doc.sliceString(from, to), from, to);
         }}
+        onConvertToLineSentences={() => handleConvertSelection(processText)}
+        onConvertToParagraphs={() => handleConvertSelection(mergeToParagraphs)}
       />
       <DiffEditModal
         initialText={diffTarget?.text ?? ""}

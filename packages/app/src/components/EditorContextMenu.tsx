@@ -10,16 +10,21 @@ export interface EditorContextMenuProps {
   menu: ContextMenuState | null;
   onClose: () => void;
   onEnterDiffEdit: () => void;
+  onConvertToLineSentences: () => void;
+  onConvertToParagraphs: () => void;
 }
 
 /**
- * 编辑器右键菜单。当前提供"进入diff编辑"入口（仅当选区非空时可用）。
+ * 编辑器右键菜单。提供"进入diff编辑"入口与选区格式转换
+ * （转化为行句 / 转化为段落，与内置 diff 编辑器同一转换函数）。
  * 深色样式与顶部菜单一致（.pd-ctxmenu-*）。
  */
 export function EditorContextMenu({
   menu,
   onClose,
   onEnterDiffEdit,
+  onConvertToLineSentences,
+  onConvertToParagraphs,
 }: EditorContextMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number }>({ left: 0, top: 0 });
@@ -70,6 +75,26 @@ export function EditorContextMenu({
         }}
       >
         进入diff编辑
+      </button>
+      <button
+        className={`pd-ctxmenu-item${menu.hasSelection ? "" : " disabled"}`}
+        disabled={!menu.hasSelection}
+        onClick={() => {
+          onConvertToLineSentences();
+          onClose();
+        }}
+      >
+        转化为行句
+      </button>
+      <button
+        className={`pd-ctxmenu-item${menu.hasSelection ? "" : " disabled"}`}
+        disabled={!menu.hasSelection}
+        onClick={() => {
+          onConvertToParagraphs();
+          onClose();
+        }}
+      >
+        转化为段落
       </button>
     </div>
   );
