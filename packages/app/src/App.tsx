@@ -16,6 +16,8 @@ import {
   type SidebarPanel,
 } from "./components/SidebarRail.tsx";
 import { CitationPanel } from "./components/CitationPanel.tsx";
+import { GitPanel } from "./components/GitPanel.tsx";
+import { useGit } from "./lib/use-git.ts";
 import { CitationEngine } from "./lib/citation-engine.ts";
 import { resolveCsl } from "./lib/csl-resolve.ts";
 import {
@@ -71,6 +73,8 @@ export function App() {
   } | null>(null);
   const [showUnsaved, setShowUnsaved] = useState(false);
   const dirtyRef = useRef(false);
+  const [gitPath, setGitPath] = useState<string | null>(null);
+  const [gitSaveTick, setGitSaveTick] = useState(0);
   const [resolvedCsl, setResolvedCsl] = useState<{
     rawPath: string;
     stylesDir: string;
@@ -394,6 +398,32 @@ export function App() {
     [citationEntries, citationEnabled],
   );
 
+  const git = useGit(gitPath, gitSaveTick);
+
+  // git 动作前确保磁盘内容最新（dirty 才保存；无路径时面板已禁用动作）
+  const ensureSaved = useCallback(async () => {
+    if (!dirtyRef.current) return true;
+    return (await editorRef.current?.saveFile()) ?? false;
+  }, []);
+
+  const handleGitInitRepo = useCallback(async () => {
+    if (!(await ensureSaved())) return;
+    await git.initRepo();
+  }, [ensureSaved, git]);
+
+  const handleGitStage = useCallback(async () => {
+    if (!(await ensureSaved())) return;
+    await git.stageFile();
+  }, [ensureSaved, git]);
+
+  const handleGitCommit = useCallback(
+    async (message: string) => {
+      if (!(await ensureSaved())) return;
+      await git.commitFile(message);
+    },
+    [ensureSaved, git],
+  );
+
   const menuGroups = [
     {
       label: "文件",
@@ -463,6 +493,18 @@ export function App() {
             headings={headings}
             onJumpTo={(pos) => editorRef.current?.jumpTo(pos)}
           />
+        ) : activeSidebar === "git" ? (
+          <GitPanel
+            filePath={gitPath}
+            status={git.status}
+            busy={git.busy}
+            error={git.error}
+            success={git.success}
+            onInitRepo={() => void handleGitInitRepo()}
+            onStage={() => void handleGitStage()}
+            onCommit={(message) => void handleGitCommit(message)}
+            onRefresh={git.refreshNow}
+          />
         ) : (
           <CitationPanel
             entries={citationEntries}
@@ -498,6 +540,9 @@ export function App() {
               cslPath={
                 citationEnabled ? effectiveCslPath : undefined
               }
+              diffText={git.diffText}
+              onPathChange={setGitPath}
+              onFileSaved={() => setGitSaveTick((tick) => tick + 1)}
               editorRef={editorRef as any}
             />
           ) : null}

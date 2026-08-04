@@ -1,6 +1,6 @@
-import { BookOpen, List } from "lucide-react";
+import { BookOpen, GitBranch, List } from "lucide-react";
 
-export type SidebarPanel = "outline" | "citation";
+export type SidebarPanel = "outline" | "citation" | "git";
 
 interface SidebarRailProps {
   active: SidebarPanel;
@@ -31,6 +31,16 @@ export function SidebarRail({ active, citationAvailable, onSelect }: SidebarRail
         onClick={() => onSelect("citation")}
       >
         <BookOpen size={18} />
+      </button>
+      <button
+        type="button"
+        className={`pandown-rail-button ${active === "git" ? "active" : ""}`}
+        title="Git"
+        aria-label="Git"
+        aria-pressed={active === "git"}
+        onClick={() => onSelect("git")}
+      >
+        <GitBranch size={18} />
       </button>
     </nav>
   );
