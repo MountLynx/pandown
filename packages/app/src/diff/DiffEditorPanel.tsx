@@ -174,24 +174,20 @@ export function DiffEditorPanel({
 /**
  * 双栏 diff 编辑器：左右各一个 CodeMirror，diff 高亮 + 滚动/光标联动。
  * 左栏为选中原文（可改），右栏为改后文本，右栏变化实时通知父级。
- * rightInitialText：右栏初始文本（默认与左栏相同）——进入工具时自动
- * 行句化由调用方传入 processText(原文) 实现。
+ * 进入工具时的自动行句化由调用方（DiffEditModal）对 initialText 预处理完成。
  */
 export function DiffEditor({
   initialText,
   onTextChange,
   lineSpacing = 1.5,
-  rightInitialText,
 }: {
   initialText: string;
   onTextChange: (textB: string) => void;
   /** 行距（与主编辑区一致）。 */
   lineSpacing?: number;
-  /** 右栏初始文本；缺省时与左栏相同。 */
-  rightInitialText?: string;
 }) {
   const [textA, setTextA] = useState(initialText);
-  const [textB, setTextB] = useState(rightInitialText ?? initialText);
+  const [textB, setTextB] = useState(initialText);
   const [diffLevel, setDiffLevel] = useState<DiffLevel>("word");
   const [wordWrap, setWordWrap] = useState(true);
   const [autoConvert, setAutoConvert] = useState(true);

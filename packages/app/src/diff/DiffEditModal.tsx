@@ -91,8 +91,7 @@ export function DiffEditModal({
 
         <div className="pd-diff-modal-body">
           <DiffEditor
-            initialText={initialText}
-            rightInitialText={processText(initialText)}
+            initialText={processText(initialText)}
             onTextChange={setRightText}
             lineSpacing={lineSpacing}
           />

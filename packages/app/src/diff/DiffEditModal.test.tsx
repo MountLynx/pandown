@@ -30,7 +30,7 @@ function paneDocs(container: HTMLElement): [string, string] {
 describe("DiffEditModal", () => {
   afterEach(cleanup);
 
-  it("auto-converts the right pane to line format while keeping the left original", async () => {
+  it("auto-converts both panes to line format on entry", async () => {
     const { container } = render(
       <DiffEditModal
         initialText={PARAGRAPH}
@@ -41,7 +41,7 @@ describe("DiffEditModal", () => {
     );
     await waitFor(() => {
       const [left, right] = paneDocs(container);
-      expect(left).toBe(PARAGRAPH);
+      expect(left).toBe(processText(PARAGRAPH));
       expect(right).toBe(processText(PARAGRAPH));
     });
   });
