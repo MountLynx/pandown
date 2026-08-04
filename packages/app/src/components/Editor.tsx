@@ -421,6 +421,10 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
     savedSnapshotRef.current = v.state.doc.toString();
     setView(v);
     extractHeadingsFromView(v);
+    // 初始文档（启动恢复 / 新窗口加载走 initialDoc 直接建 view，无 docChanged
+    // 事件）也上报一次——否则 App 的 docText 保持空，引用侧边栏「引用」模式
+    // 会一直显示「无匹配引用」（预览直接读 view.state 不受影响）。
+    onDocChange?.(v.state.doc.toString());
     return () => v.destroy();
   }, [extractHeadingsFromView, contextMenuExtension, onDocChange]);
 
