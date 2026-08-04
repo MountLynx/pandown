@@ -34,7 +34,7 @@ describe("parseUnifiedDiff", () => {
 
   it("maps pure deletions to a single deleted marker at the deletion position", () => {
     const diff = [
-      "@@ -5,3 +5,0 @@",
+      "@@ -5,3 +4,0 @@",
       "-deleted 1",
       "-deleted 2",
       "-deleted 3",
@@ -71,7 +71,7 @@ describe("parseUnifiedDiff", () => {
       "@@ -1,1 +1,1 @@",
       "-a",
       "+A",
-      "@@ -10,2 +10,0 @@",
+      "@@ -10,2 +9,0 @@",
       "-x",
       "-y",
     ].join("\n");
@@ -98,5 +98,42 @@ describe("parseUnifiedDiff", () => {
   it("returns [] for empty or non-diff input", () => {
     expect(parseUnifiedDiff("", 10)).toEqual([]);
     expect(parseUnifiedDiff("not a diff at all", 10)).toEqual([]);
+  });
+
+  it("handles real git output with trailing newline", () => {
+    const diff = [
+      "@@ -5,3 +4,0 @@",
+      "-d1",
+      "-d2",
+      "-d3",
+    ].join("\n") + "\n"; // git diff 输出总以 \n 结尾
+    expect(parseUnifiedDiff(diff, 10)).toEqual([{ line: 5, type: "deleted" }]);
+  });
+
+  it("places multiple deletion hunks at the true positions", () => {
+    const diff = [
+      "@@ -5,1 +4,0 @@",
+      "-x",
+      "@@ -10,2 +9,0 @@",
+      "-y",
+      "-z",
+    ].join("\n") + "\n";
+    expect(parseUnifiedDiff(diff, 10)).toEqual([
+      { line: 5, type: "deleted" },
+      { line: 10, type: "deleted" },
+    ]);
+  });
+
+  it("places leftover deletion after a mixed delete+edit hunk correctly", () => {
+    const diff = [
+      "@@ -5,2 +5,1 @@",
+      "-l5",
+      "-l6",
+      "+l6 changed",
+    ].join("\n") + "\n";
+    expect(parseUnifiedDiff(diff, 10)).toEqual([
+      { line: 5, type: "modified" },
+      { line: 6, type: "deleted" },
+    ]);
   });
 });
