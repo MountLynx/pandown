@@ -12,6 +12,13 @@ import type { DiffLineType, DiffRange } from "./parse-unified-diff.ts";
 /** 更新 diff 标记集合的 effect（可随时 dispatch，无需重建 EditorView）。 */
 export const setDiffRanges = StateEffect.define<readonly DiffRange[]>();
 
+/** 同一行多个标记时的保留优先级：deleted > modified > added。 */
+const MARKER_PRIORITY: Record<DiffLineType, number> = {
+  deleted: 3,
+  modified: 2,
+  added: 1,
+};
+
 class DiffGutterMarker extends GutterMarker {
   constructor(readonly type: DiffLineType) {
     super();
@@ -38,12 +45,10 @@ function buildMarkers(
   for (const r of ranges) {
     if (r.line < 1 || r.line > doc.lines) continue;
     const existing = byLine.get(r.line);
-    const priority: Record<DiffLineType, number> = {
-      deleted: 3,
-      modified: 2,
-      added: 1,
-    };
-    if (existing === undefined || priority[r.type] > priority[existing]) {
+    if (
+      existing === undefined ||
+      MARKER_PRIORITY[r.type] > MARKER_PRIORITY[existing]
+    ) {
       byLine.set(r.line, r.type);
     }
   }
