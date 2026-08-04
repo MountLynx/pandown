@@ -43,7 +43,7 @@
 - Modify: `src-tauri/src/commands/mod.rs`
 - Modify: `src-tauri/src/lib.rs`
 
-- [ ] **Step 1: 注册模块并写测试（函数先以 `todo!()` 占位，保证可编译）**
+- [x] **Step 1: 注册模块并写测试（函数先以 `todo!()` 占位，保证可编译）**
 
 `src-tauri/src/commands/mod.rs` 现有内容为 `pub mod file; pub mod export; pub mod preview;`，在其后加一行 `pub mod git;`。
 
@@ -193,12 +193,12 @@ mod tests {
 }
 ```
 
-- [ ] **Step 2: 运行测试确认失败（`todo!()` 恐慌 / 函数缺失）**
+- [x] **Step 2: 运行测试确认失败（`todo!()` 恐慌 / 函数缺失）**
 
 Run: `cd src-tauri && cargo test`
 Expected: `git_status`/`check_git` 相关测试 FAIL（panic: not implemented）；`git_add`/`git_commit` 测试因函数未定义而编译失败（下一任务实现）。
 
-- [ ] **Step 3: 实现 git.rs 检测命令**
+- [x] **Step 3: 实现 git.rs 检测命令**
 
 在 `src-tauri/src/commands/git.rs` 中把 `todo!()` 替换为：
 
@@ -293,12 +293,12 @@ pub fn git_status(file_path: String) -> Result<GitStatus, String> {
 
 > 语义说明：`git diff --cached --quiet -- <file>` 退出码 1 = 该文件有已暂存差异；`git diff --quiet -- <file>` 退出码 1 = 工作区相对暂存区有修改；`git check-ignore -q -- <file>` 退出 0 = 被忽略（已跟踪文件永远不被视为 ignored）。
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run: `cd src-tauri && cargo test`
 Expected: `check_git_finds_binary` / `status_reports_no_repo_for_plain_dir` / `status_reports_untracked_then_staged_then_clean` / `status_detects_ignored_file` 全部 PASS（`git_add`/`git_commit` 相关测试仍编译失败，属预期，Task 2 实现）。
 
-- [ ] **Step 5: 注册命令到 lib.rs**
+- [x] **Step 5: 注册命令到 lib.rs**
 
 `src-tauri/src/lib.rs` 的 `invoke_handler` 中，在 `commands::file::write_file,` 之前加入：
 
@@ -307,7 +307,7 @@ Expected: `check_git_finds_binary` / `status_reports_no_repo_for_plain_dir` / `s
             commands::git::git_status,
 ```
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src-tauri/src/commands/git.rs src-tauri/src/commands/mod.rs src-tauri/src/lib.rs
@@ -321,7 +321,7 @@ git commit -m "feat(git): rust git status & availability commands with tests"
 **Files:**
 - Modify: `src-tauri/src/commands/git.rs`
 
-- [ ] **Step 1: 在 git.rs 测试模块追加测试**
+- [x] **Step 1: 在 git.rs 测试模块追加测试**
 
 在 `mod tests` 内（`status_detects_ignored_file` 测试之后）追加：
 
@@ -362,12 +362,12 @@ git commit -m "feat(git): rust git status & availability commands with tests"
     }
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `cd src-tauri && cargo test`
 Expected: 编译失败（`git_init` / `git_add` / `git_commit` 未定义）。
 
-- [ ] **Step 3: 实现三个写命令**
+- [x] **Step 3: 实现三个写命令**
 
 在 `git_status` 函数之后追加：
 
@@ -414,12 +414,12 @@ pub fn git_commit(file_path: String, message: String) -> Result<(), String> {
 }
 ```
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run: `cd src-tauri && cargo test`
 Expected: 全部 PASS（含 `init_creates_repo_in_file_dir` / `commit_is_single_file_only`）。
 
-- [ ] **Step 5: 注册命令到 lib.rs**
+- [x] **Step 5: 注册命令到 lib.rs**
 
 `src-tauri/src/lib.rs` 的 `invoke_handler` 中，在 `commands::git::git_status,` 之后追加：
 
@@ -429,7 +429,7 @@ Expected: 全部 PASS（含 `init_creates_repo_in_file_dir` / `commit_is_single_
             commands::git::git_commit,
 ```
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src-tauri/src/commands/git.rs src-tauri/src/lib.rs
@@ -443,7 +443,7 @@ git commit -m "feat(git): rust git init/add/commit commands with single-file com
 **Files:**
 - Modify: `src-tauri/src/commands/git.rs`
 
-- [ ] **Step 1: 在 git.rs 测试模块追加测试**
+- [x] **Step 1: 在 git.rs 测试模块追加测试**
 
 在 `mod tests` 内追加：
 
@@ -477,12 +477,12 @@ git commit -m "feat(git): rust git init/add/commit commands with single-file com
     }
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `cd src-tauri && cargo test`
 Expected: 编译失败（`git_diff` 未定义）。
 
-- [ ] **Step 3: 实现 git_diff**
+- [x] **Step 3: 实现 git_diff**
 
 在 `git_commit` 函数之后追加：
 
@@ -516,12 +516,12 @@ pub fn git_diff(file_path: String) -> Result<String, String> {
 }
 ```
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run: `cd src-tauri && cargo test`
 Expected: 全部 PASS。
 
-- [ ] **Step 5: 注册命令到 lib.rs**
+- [x] **Step 5: 注册命令到 lib.rs**
 
 `src-tauri/src/lib.rs` 的 `invoke_handler` 中，在 `commands::git::git_commit,` 之后追加：
 
@@ -529,7 +529,7 @@ Expected: 全部 PASS。
             commands::git::git_diff,
 ```
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add src-tauri/src/commands/git.rs src-tauri/src/lib.rs
@@ -542,12 +542,12 @@ git commit -m "feat(git): rust git_diff command returning unified=0 diff text"
 
 **Files:** 无（只跑命令）
 
-- [ ] **Step 1: cargo test 全绿**
+- [x] **Step 1: cargo test 全绿**
 
 Run: `cd src-tauri && cargo test`
 Expected: 全部测试 PASS（6 个 git 测试 + 既有 preview.rs 测试）。
 
-- [ ] **Step 2: cargo check**
+- [x] **Step 2: cargo check**
 
 Run: `cd src-tauri && cargo check`
 Expected: 无错误、无警告（`cargo check` 与 TS typecheck 相互独立，都要过）。
@@ -560,7 +560,7 @@ Expected: 无错误、无警告（`cargo check` 与 TS typecheck 相互独立，
 - Create: `packages/editor/src/diff/parse-unified-diff.ts`
 - Create: `packages/editor/src/diff/parse-unified-diff.test.ts`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 创建 `packages/editor/src/diff/parse-unified-diff.test.ts`：
 
@@ -670,12 +670,12 @@ describe("parseUnifiedDiff", () => {
 });
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `cd packages/editor && pnpm vitest run --environment jsdom src/diff/parse-unified-diff.test.ts`
 Expected: FAIL（模块不存在）。
 
-- [ ] **Step 3: 实现 parseUnifiedDiff**
+- [x] **Step 3: 实现 parseUnifiedDiff**
 
 创建 `packages/editor/src/diff/parse-unified-diff.ts`：
 
@@ -754,12 +754,12 @@ export function parseUnifiedDiff(text: string, totalLines: number): DiffRange[] 
 }
 ```
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run: `cd packages/editor && pnpm vitest run --environment jsdom src/diff/parse-unified-diff.test.ts`
 Expected: 8 个测试全部 PASS。
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add packages/editor/src/diff/parse-unified-diff.ts packages/editor/src/diff/parse-unified-diff.test.ts
@@ -774,7 +774,7 @@ git commit -m "feat(editor): parse unified=0 git diff into line-level ranges"
 - Create: `packages/editor/src/diff/diff-gutter.ts`
 - Modify: `packages/editor/src/index.ts`
 
-- [ ] **Step 1: 实现 diff-gutter.ts**
+- [x] **Step 1: 实现 diff-gutter.ts**
 
 创建 `packages/editor/src/diff/diff-gutter.ts`（无 React/Tauri 依赖，符合层规则）：
 
@@ -856,7 +856,7 @@ export function diffGutterExtension(ranges: readonly DiffRange[]): Extension {
 }
 ```
 
-- [ ] **Step 2: 更新 index.ts 导出**
+- [x] **Step 2: 更新 index.ts 导出**
 
 在 `packages/editor/src/index.ts` 的「Main editor factory」一节之前追加：
 
@@ -870,12 +870,12 @@ export {
 export { diffGutterExtension, setDiffRanges } from "./diff/diff-gutter.ts";
 ```
 
-- [ ] **Step 3: typecheck**
+- [x] **Step 3: typecheck**
 
 Run: `cd packages/editor && pnpm typecheck`
 Expected: 无错误。
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 ```bash
 git add packages/editor/src/diff/diff-gutter.ts packages/editor/src/index.ts
@@ -889,7 +889,7 @@ git commit -m "feat(editor): line-number diff gutter extension with state field"
 **Files:**
 - Modify: `packages/app/src/components/Editor.tsx`
 
-- [ ] **Step 1: 加 props 与 refs**
+- [x] **Step 1: 加 props 与 refs**
 
 `EditorProps` 接口（`packages/app/src/components/Editor.tsx:35-69` 区域）追加三个可选 prop：
 
@@ -913,7 +913,7 @@ git commit -m "feat(editor): line-number diff gutter extension with state field"
   onFileSavedRef.current = onFileSaved;
 ```
 
-- [ ] **Step 2: 加 diff Compartment 并在扩展数组注册**
+- [x] **Step 2: 加 diff Compartment 并在扩展数组注册**
 
 在 `focusModeCompartmentRef` 声明（第 94 行）之后追加：
 
@@ -927,7 +927,7 @@ git commit -m "feat(editor): line-number diff gutter extension with state field"
           diffCompartmentRef.current.of([]),
 ```
 
-- [ ] **Step 3: 加 diff 重配 effect**
+- [x] **Step 3: 加 diff 重配 effect**
 
 在 `focusMode` 重配 effect（第 413-420 行）之后追加：
 
@@ -953,7 +953,7 @@ git commit -m "feat(editor): line-number diff gutter extension with state field"
 
 在文件顶部 `@pandown/editor` 的 import（第 4-11 行）中加入 `diffGutterExtension, parseUnifiedDiff`。
 
-- [ ] **Step 4: 路径上报（onPathChange）**
+- [x] **Step 4: 路径上报（onPathChange）**
 
 - `applyLoadedDocument`（第 238 行 `notifyFilePath(path);` 之后）追加：`onPathChangeRef.current?.(path);`
 - `handleSave` 另存为分支（第 307 行 `notifyFilePath(path);` 之后）追加：`onPathChangeRef.current?.(path);`
@@ -970,17 +970,17 @@ git commit -m "feat(editor): line-number diff gutter extension with state field"
   }, [initialFilePath, notifyFilePath]);
 ```
 
-- [ ] **Step 5: 保存信号（onFileSaved）**
+- [x] **Step 5: 保存信号（onFileSaved）**
 
 - `handleSave` 成功路径（第 312 行 `showSavedHint(...)` 之后）追加：`onFileSavedRef.current?.();`
 - 自动保存 `.then`（第 439 行 `showSavedHint(...)` 之后）追加：`onFileSavedRef.current?.();`
 
-- [ ] **Step 6: typecheck + 既有测试**
+- [x] **Step 6: typecheck + 既有测试**
 
 Run: `cd packages/app && pnpm typecheck && pnpm vitest run --environment jsdom src/components/Editor.test.tsx`
 Expected: typecheck 无错误；Editor.test.tsx 全部 PASS（新 props 均为可选，不破坏既有断言）。
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add packages/app/src/components/Editor.tsx
@@ -995,7 +995,7 @@ git commit -m "feat(app): wire diffText/onPathChange/onFileSaved into Editor"
 - Create: `packages/app/src/lib/use-git.ts`
 - Create: `packages/app/src/lib/use-git.test.ts`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 创建 `packages/app/src/lib/use-git.test.ts`：
 
@@ -1075,12 +1075,12 @@ describe("useGit", () => {
 
 > 注：`vi.mock` 工厂引用顶层 `mockInvoke` 是仓库既有模式（同 `Editor.test.tsx`），vitest 会处理提升顺序。
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `cd packages/app && pnpm vitest run --environment jsdom src/lib/use-git.test.ts`
 Expected: FAIL（模块不存在）。
 
-- [ ] **Step 3: 实现 use-git.ts**
+- [x] **Step 3: 实现 use-git.ts**
 
 创建 `packages/app/src/lib/use-git.ts`：
 
@@ -1193,12 +1193,12 @@ export function useGit(filePath: string | null, refreshSignal: number) {
 }
 ```
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run: `cd packages/app && pnpm vitest run --environment jsdom src/lib/use-git.test.ts`
 Expected: 4 个测试全部 PASS。
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add packages/app/src/lib/use-git.ts packages/app/src/lib/use-git.test.ts
@@ -1213,7 +1213,7 @@ git commit -m "feat(app): git status/diff orchestration hook with auto refresh"
 - Create: `packages/app/src/components/GitPanel.tsx`
 - Create: `packages/app/src/components/GitPanel.test.tsx`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 创建 `packages/app/src/components/GitPanel.test.tsx`：
 
@@ -1341,12 +1341,12 @@ describe("GitPanel", () => {
 });
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run: `cd packages/app && pnpm vitest run --environment jsdom src/components/GitPanel.test.tsx`
 Expected: FAIL（模块不存在）。
 
-- [ ] **Step 3: 实现 GitPanel**
+- [x] **Step 3: 实现 GitPanel**
 
 创建 `packages/app/src/components/GitPanel.tsx`：
 
@@ -1540,17 +1540,17 @@ export function GitPanel({
 }
 ```
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run: `cd packages/app && pnpm vitest run --environment jsdom src/components/GitPanel.test.tsx`
 Expected: 10 个测试全部 PASS。
 
-- [ ] **Step 5: typecheck**
+- [x] **Step 5: typecheck**
 
 Run: `cd packages/app && pnpm typecheck`
 Expected: 无错误。
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```bash
 git add packages/app/src/components/GitPanel.tsx packages/app/src/components/GitPanel.test.tsx
@@ -1565,7 +1565,7 @@ git commit -m "feat(app): git panel sidebar component with status-driven actions
 - Modify: `packages/app/src/components/SidebarRail.tsx`
 - Modify: `packages/app/src/App.tsx`
 
-- [ ] **Step 1: SidebarRail 加 git 标签**
+- [x] **Step 1: SidebarRail 加 git 标签**
 
 `packages/app/src/components/SidebarRail.tsx`：
 
@@ -1586,7 +1586,7 @@ git commit -m "feat(app): git panel sidebar component with status-driven actions
       </button>
 ```
 
-- [ ] **Step 2: App.tsx 接线**
+- [x] **Step 2: App.tsx 接线**
 
 `packages/app/src/App.tsx` 改动：
 
@@ -1681,17 +1681,17 @@ import { useGit } from "./lib/use-git.ts";
 
 > `git` 对象在 `useGit` 每次渲染返回新引用——`handleGitInitRepo` 等的 useCallback 依赖 `git`，App 重渲染会重建这些 handler，无副作用（GitPanel 不缓存）。若 typecheck 报 lint 无问题但性能敏感，可把 `git` 拆开解构后分别依赖（非必须）。
 
-- [ ] **Step 3: typecheck**
+- [x] **Step 3: typecheck**
 
 Run: `cd packages/app && pnpm typecheck`
 Expected: 无错误。
 
-- [ ] **Step 4: 既有测试回归**
+- [x] **Step 4: 既有测试回归**
 
 Run: `cd packages/app && pnpm test`
 Expected: 全部 PASS（App.tsx 无直接测试；Editor/StatusBar/GitPanel/useGit 等测试全绿）。
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add packages/app/src/components/SidebarRail.tsx packages/app/src/App.tsx
@@ -1707,7 +1707,7 @@ git commit -m "feat(app): git sidebar tab and App wiring with save-before-action
 
 > 审查补充：Task 9 的 GitPanel 使用了 `.pandown-git-*` 类，原计划只有 diff gutter 样式——本任务同时补上面板样式（参照 `editor.css` 中 `.pandown-citation-*` 的既有风格），否则 Task 10 接线后面板无样式。
 
-- [ ] **Step 1: 加颜色变量**
+- [x] **Step 1: 加颜色变量**
 
 在 `:root` 块的 `--selection-highlight: #d4e2f5;`（第 45 行）之后追加：
 
@@ -1719,7 +1719,7 @@ git commit -m "feat(app): git sidebar tab and App wiring with save-before-action
   --diff-deleted: #cf222e;
 ```
 
-- [ ] **Step 2: 加 diff gutter 标记样式 + GitPanel 面板样式**
+- [x] **Step 2: 加 diff gutter 标记样式 + GitPanel 面板样式**
 
 在文件末尾追加：
 
@@ -1879,7 +1879,7 @@ git commit -m "feat(app): git sidebar tab and App wiring with save-before-action
 }
 ```
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 ```bash
 git add packages/app/src/styles/editor.css
@@ -1892,22 +1892,22 @@ git commit -m "feat(app): diff gutter marker styles and git panel styles"
 
 **Files:** 无（只跑命令）
 
-- [ ] **Step 1: TS 全量测试**
+- [x] **Step 1: TS 全量测试**
 
 Run: `pnpm test`
 Expected: 全部包测试 PASS（含新增 parse-unified-diff / useGit / GitPanel 测试）。
 
-- [ ] **Step 2: TS 全量 typecheck**
+- [x] **Step 2: TS 全量 typecheck**
 
 Run: `pnpm typecheck`
 Expected: 无错误。
 
-- [ ] **Step 3: Rust 验证**
+- [x] **Step 3: Rust 验证**
 
 Run: `cd src-tauri && cargo test && cargo check`
 Expected: 全部 PASS、无警告。
 
-- [ ] **Step 4: 手动验证（`pnpm tauri:dev`）**
+- [x] **Step 4: 手动验证（`pnpm tauri:dev`）**
 
 按 spec「测试与验证」清单逐项确认：
 
@@ -1921,7 +1921,7 @@ Expected: 全部 PASS、无警告。
 8. 新文档（未保存）→ 「请先保存文件」。
 9. gutter 列位置：确认在行号左侧或右侧可读（如与行号重叠、宽度异常，调整 `.cm-pandown-diff-gutter` 宽度或扩展注册顺序）。
 
-- [ ] **Step 5: 更新 roadmap（可选但推荐）**
+- [x] **Step 5: 更新 roadmap（可选但推荐）**
 
 在 `docs/roadmap.md` 的「基线能力（0.1.x）」文件区补一行：
 
