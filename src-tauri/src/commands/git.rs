@@ -368,4 +368,19 @@ mod tests {
         assert!(diff.contains("+line2 changed"));
         let _ = fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn git_diff_vs_index_when_no_head() {
+        let dir = setup_repo("diff-no-head");
+        let file = write_file(&dir, "a.md", "v1\n");
+        // 只 add 不 commit：无 HEAD，diff 应对比暂存区（工作区 vs index）
+        git_add(file.clone()).unwrap();
+
+        fs::write(dir.join("a.md"), "v2\n").unwrap();
+        let diff = git_diff(file.clone()).unwrap();
+        assert!(diff.contains("@@"));
+        assert!(diff.contains("-v1"));
+        assert!(diff.contains("+v2"));
+        let _ = fs::remove_dir_all(&dir);
+    }
 }
