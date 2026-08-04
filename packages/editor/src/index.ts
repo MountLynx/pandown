@@ -83,5 +83,13 @@ export {
   type RenderPreviewOptions,
 } from "./preview-renderer/index.ts";
 
+// Diff gutter（git 行级 diff 提示）
+export {
+  parseUnifiedDiff,
+  type DiffLineType,
+  type DiffRange,
+} from "./diff/parse-unified-diff.ts";
+export { diffGutterExtension, setDiffRanges } from "./diff/diff-gutter.ts";
+
 // Main editor factory
 export { pandownEditor, type PandownEditorConfig } from "./editor.ts";
