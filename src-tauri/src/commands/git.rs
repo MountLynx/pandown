@@ -171,6 +171,60 @@ pub fn git_diff(file_path: String) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&out.stdout).to_string())
 }
 
+#[derive(serde::Serialize, Clone, PartialEq, Debug)]
+pub struct CommitInfo {
+    pub hash: String,    // 短 hash（%h）
+    pub author: String,  // 作者名（%an）
+    pub date: String,    // 相对时间（%ar，如 "2 hours ago"）
+    pub subject: String, // 提交信息单行（%s）
+}
+
+/// 单文件 commit 历史（最近 limit 条，默认 20）。`-- <file>` 保证只返回该
+/// 文件的提交；未跟踪 / 无仓库 / git 不可用 / 文件不存在 → 空数组。
+/// `%x1f`（unit separator）分隔字段，`%s` 为单行 subject 不含换行。
+#[tauri::command]
+pub fn git_log(file_path: String, limit: Option<usize>) -> Result<Vec<CommitInfo>, String> {
+    let limit = limit.unwrap_or(20);
+    if !check_git() || !Path::new(&file_path).is_file() {
+        return Ok(Vec::new());
+    }
+    if !git_success(&file_path, &["rev-parse", "--is-inside-work-tree"]) {
+        return Ok(Vec::new());
+    }
+    if !git_success(&file_path, &["ls-files", "--error-unmatch", "--", file_path.as_str()]) {
+        return Ok(Vec::new());
+    }
+    let limit_str = limit.to_string();
+    let args = [
+        "log",
+        "--format=%h%x1f%an%x1f%ar%x1f%s",
+        "-n",
+        limit_str.as_str(),
+        "--",
+        file_path.as_str(),
+    ];
+    let out = run_git(&file_path, &args)?;
+    if !out.status.success() {
+        return Ok(Vec::new());
+    }
+    let mut commits = Vec::new();
+    for line in String::from_utf8_lossy(&out.stdout).lines() {
+        if line.is_empty() {
+            continue;
+        }
+        let parts: Vec<&str> = line.split('\x1f').collect();
+        if parts.len() == 4 {
+            commits.push(CommitInfo {
+                hash: parts[0].to_string(),
+                author: parts[1].to_string(),
+                date: parts[2].to_string(),
+                subject: parts[3].to_string(),
+            });
+        }
+    }
+    Ok(commits)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -381,6 +435,73 @@ mod tests {
         assert!(diff.contains("@@"));
         assert!(diff.contains("-v1"));
         assert!(diff.contains("+v2"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn git_log_returns_file_commits_newest_first() {
+        let dir = setup_repo("log-order");
+        let file = write_file(&dir, "a.md", "v1\n");
+        git_add(file.clone()).unwrap();
+        git_commit(file.clone(), "first commit".to_string()).unwrap();
+        fs::write(dir.join("a.md"), "v2\n").unwrap();
+        git_commit(file.clone(), "second commit".to_string()).unwrap();
+
+        let log = git_log(file.clone(), Some(20)).unwrap();
+        assert_eq!(log.len(), 2);
+        assert_eq!(log[0].subject, "second commit");
+        assert_eq!(log[1].subject, "first commit");
+        assert!(!log[0].hash.is_empty());
+        assert!(!log[0].author.is_empty());
+        assert!(!log[0].date.is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn git_log_filters_by_single_file() {
+        let dir = setup_repo("log-filter");
+        let a = write_file(&dir, "a.md", "a1\n");
+        let b = write_file(&dir, "b.md", "b1\n");
+        git_add(a.clone()).unwrap();
+        git_commit(a.clone(), "commit a".to_string()).unwrap();
+        git_add(b.clone()).unwrap();
+        git_commit(b.clone(), "commit b".to_string()).unwrap();
+
+        let log_a = git_log(a.clone(), Some(20)).unwrap();
+        assert_eq!(log_a.len(), 1);
+        assert_eq!(log_a[0].subject, "commit a");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn git_log_empty_for_untracked_or_no_repo() {
+        let dir = setup_repo("log-empty");
+        let file = write_file(&dir, "a.md", "x");
+        // 未跟踪
+        assert_eq!(git_log(file.clone(), Some(20)).unwrap(), Vec::new());
+        let _ = fs::remove_dir_all(&dir);
+
+        let plain = temp_dir("log-plain");
+        let file2 = write_file(&plain, "b.md", "x");
+        assert_eq!(git_log(file2, Some(20)).unwrap(), Vec::new());
+        let _ = fs::remove_dir_all(&plain);
+    }
+
+    #[test]
+    fn git_log_respects_limit_and_default() {
+        let dir = setup_repo("log-limit");
+        let file = write_file(&dir, "a.md", "v0\n");
+        for i in 1..=5 {
+            fs::write(dir.join("a.md"), format!("v{}\n", i)).unwrap();
+            git_commit(file.clone(), format!("commit {}", i)).unwrap();
+        }
+        let limited = git_log(file.clone(), Some(3)).unwrap();
+        assert_eq!(limited.len(), 3);
+        assert_eq!(limited[0].subject, "commit 5");
+
+        // 不传 limit → 默认 20
+        let full = git_log(file.clone(), None).unwrap();
+        assert_eq!(full.len(), 5);
         let _ = fs::remove_dir_all(&dir);
     }
 }
