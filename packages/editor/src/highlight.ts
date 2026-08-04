@@ -27,18 +27,20 @@ const highlightStyle = HighlightStyle.define([
   // Lists
   { tag: t.list, color: "#333333" },
 
-  // Quotes
-  { tag: t.quote, color: "#5cb85c", fontStyle: "italic" },
+  // Quotes（只绿色不加斜体：避免与引用内 **加粗** 等标记的斜体视觉混淆）
+  { tag: t.quote, color: "#5cb85c" },
 
   // Pandoc extensions
   {
     tag: pandocSuperscript,
-    verticalAlign: "super",
+    // 显式偏移替代 super 关键字：上标顶部与正文文本边缘齐平（同 editor.css）
+    verticalAlign: "0.3em",
     fontSize: "0.8em",
   },
   {
     tag: pandocSubscript,
-    verticalAlign: "sub",
+    // 显式偏移替代 sub 关键字：下标底部与正文文本边缘齐平（同 editor.css）
+    verticalAlign: "-0.15em",
     fontSize: "0.8em",
   },
   {
@@ -48,8 +50,8 @@ const highlightStyle = HighlightStyle.define([
     textDecorationStyle: "dashed",
   },
 
-  // Markdown syntax markers (faded)
-  { tag: t.processingInstruction, color: "#D7D5D5" },
+  // Markdown syntax markers (muted)
+  { tag: t.processingInstruction, color: "#9E9E9E" },
 ]);
 
 export const pandownHighlightStyle = syntaxHighlighting(highlightStyle);

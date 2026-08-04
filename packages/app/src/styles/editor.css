@@ -704,7 +704,7 @@ html, body {
 
 /* GhostWrite-style: syntax markers faded, content styled */
 .cm-pandown-marker {
-  opacity: 0.30;
+  opacity: 0.55;
   font-weight: 400;
   font-style: normal;
 }
@@ -719,8 +719,10 @@ html, body {
   border-radius: 3px;
   padding: 1px 4px;
 }
-.cm-pandown-superscript { vertical-align: super; font-size: 0.8em; }
-.cm-pandown-subscript { vertical-align: sub; font-size: 0.8em; }
+/* 上下标：用显式偏移替代 super/sub 关键字——上标顶部/下标底部与正文文本边缘齐平
+   （em 相对 0.8em 元素字号计算，正文 16px 下 ≈ 上标抬 3.84px、下标降 1.92px） */
+.cm-pandown-superscript { vertical-align: 0.3em; font-size: 0.8em; }
+.cm-pandown-subscript { vertical-align: -0.15em; font-size: 0.8em; }
 .cm-pandown-citation {
   color: var(--accent);
 }
@@ -739,9 +741,9 @@ html, body {
   border-radius: 6px;
   box-shadow: var(--shadow-lg);
 }
-.cm-pandown-heading .cm-pandown-marker { opacity: 0.20; }
+.cm-pandown-heading .cm-pandown-marker { opacity: 0.40; }
 .cm-pandown-heading { font-weight: 700; color: var(--text-heading); }
-.cm-pandown-blockquote .cm-pandown-marker { opacity: 0.20; }
+.cm-pandown-blockquote .cm-pandown-marker { opacity: 0.40; }
 .cm-pandown-blockquote {
   color: #5cb85c;
 }

@@ -2,6 +2,7 @@ import { markdown } from "@codemirror/lang-markdown";
 import { codeFolding } from "@codemirror/language";
 import { type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
+import { history, historyKeymap } from "@codemirror/commands";
 import { syntaxTree } from "@codemirror/language";
 import { GFM } from "@lezer/markdown";
 import { pandownExtensions } from "@pandown/grammar";
@@ -77,6 +78,11 @@ export function pandownEditor(config: PandownEditorConfig = {}): Extension {
     pandownTheme,
     codeFolding(),
     EditorView.lineWrapping,
+    // Undo/redo via CodeMirror's own history. Without this, Ctrl+Z falls
+    // through to the WebView's native undo, which mutates the DOM at stale
+    // positions and undoes unrelated native edits (e.g. sidebar inputs).
+    history(),
+    keymap.of(historyKeymap),
     pandownPlugins([formattingPlugin, tablePlugin, ...plugins]),
     wysiwygExtension(),
     mathHoverPlugin,

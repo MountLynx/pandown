@@ -33,9 +33,9 @@ const baseStyles = EditorView.theme(
       borderRadius: "4px",
       padding: "0 6px",
     },
-    // Markdown syntax tokens (faded when idle)
+    // Markdown syntax tokens (muted when idle)
     ".cm-pandown-syntax": {
-      color: "#D7D5D5",
+      color: "#9E9E9E",
     },
   },
   { dark: false },
