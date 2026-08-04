@@ -11,6 +11,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::git::check_git,
             commands::git::git_status,
+            commands::git::git_init,
+            commands::git::git_add,
+            commands::git::git_commit,
             commands::file::read_file,
             commands::file::write_file,
             commands::export::check_pandoc,

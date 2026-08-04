@@ -102,6 +102,47 @@ pub fn git_status(file_path: String) -> Result<GitStatus, String> {
     })
 }
 
+#[tauri::command]
+pub fn git_init(file_path: String) -> Result<String, String> {
+    let dir = Path::new(&file_path)
+        .parent()
+        .ok_or_else(|| format!("Invalid file path: {}", file_path))?;
+    let mut cmd = Command::new("git");
+    crate::commands::suppress_console(&mut cmd);
+    cmd.arg("init").current_dir(dir);
+    let out = cmd
+        .output()
+        .map_err(|e| format!("Failed to run git: {}", e))?;
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+    }
+    Ok(dir.to_string_lossy().to_string())
+}
+
+#[tauri::command]
+pub fn git_add(file_path: String) -> Result<(), String> {
+    let out = run_git(&file_path, &["add", "--", file_path.as_str()])?;
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+    }
+    Ok(())
+}
+
+/// 单文件提交：`git commit -m <msg> -- <file>` 只提交该文件的改动，不碰
+/// 其他已暂存内容。未跟踪文件先 `git add -- <file>`（`git commit -- <path>`
+/// 要求文件已被 git 认知）。
+#[tauri::command]
+pub fn git_commit(file_path: String, message: String) -> Result<(), String> {
+    if !git_success(&file_path, &["ls-files", "--error-unmatch", "--", file_path.as_str()]) {
+        git_add(file_path.clone())?;
+    }
+    let out = run_git(&file_path, &["commit", "-m", message.as_str(), "--", file_path.as_str()])?;
+    if !out.status.success() {
+        return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -139,6 +180,8 @@ mod tests {
         for (key, value) in [
             ("user.name", "Pandown Test"),
             ("user.email", "test@pandown.local"),
+            ("commit.gpgsign", "false"),
+            ("core.autocrlf", "false"),
         ] {
             let out = run_in(&dir, &["config", key, value]);
             assert!(out.status.success());
@@ -170,8 +213,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    // Task 2 实现 git_add/git_commit 后移除本门控。
-    #[cfg(any())]
     #[test]
     fn status_reports_untracked_then_staged_then_clean() {
         let dir = setup_repo("progress");
@@ -218,6 +259,41 @@ mod tests {
         assert!(status.repo.is_some());
         assert!(status.ignored);
         assert!(!status.tracked);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn init_creates_repo_in_file_dir() {
+        let dir = temp_dir("init");
+        let file = write_file(&dir, "a.md", "x");
+        let repo = git_init(file.clone()).unwrap();
+        assert_eq!(Path::new(&repo), dir.as_path());
+        assert!(dir.join(".git").is_dir());
+        let status = git_status(file).unwrap();
+        assert!(status.repo.is_some());
+        assert!(!status.tracked);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn commit_is_single_file_only() {
+        let dir = setup_repo("single-file");
+        let a = write_file(&dir, "a.md", "a1\n");
+        let b = write_file(&dir, "b.md", "b1\n");
+        git_add(a.clone()).unwrap();
+        git_add(b.clone()).unwrap();
+        // 只提交 a.md —— b.md 必须保持已暂存、未提交
+        git_commit(a.clone(), "only a".to_string()).unwrap();
+
+        // a.md 已提交：无暂存差异 → diff --cached --quiet 退出 0 → git_success true
+        assert!(git_success(&a, &["diff", "--cached", "--quiet", "--", "a.md"]));
+        // b.md 仍暂存 → 退出 1 → git_success false
+        assert!(!git_success(&b, &["diff", "--cached", "--quiet", "--", "b.md"]));
+
+        let log = run_in(&dir, &["show", "--name-only", "--format=", "HEAD"]);
+        let names = String::from_utf8_lossy(&log.stdout);
+        assert!(names.contains("a.md"));
+        assert!(!names.contains("b.md"));
         let _ = fs::remove_dir_all(&dir);
     }
 }
