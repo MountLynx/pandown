@@ -41,16 +41,28 @@ function renderEditor(
   const onDirtyChange = vi.fn();
   const onFilePathChange = vi.fn();
   const onDocChange = vi.fn();
+  const onPathChange = vi.fn();
+  const onFileSaved = vi.fn();
   const result = render(
     <Editor
       editorRef={ref as React.RefObject<EditorHandle | null>}
       onDirtyChange={onDirtyChange}
       onFilePathChange={onFilePathChange}
       onDocChange={onDocChange}
+      onPathChange={onPathChange}
+      onFileSaved={onFileSaved}
       {...props}
     />,
   );
-  return { ref, onDirtyChange, onFilePathChange, onDocChange, ...result };
+  return {
+    ref,
+    onDirtyChange,
+    onFilePathChange,
+    onDocChange,
+    onPathChange,
+    onFileSaved,
+    ...result,
+  };
 }
 
 describe("Editor dirty tracking", () => {
@@ -438,5 +450,151 @@ describe("Editor autosave", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("Editor git wiring callbacks (onPathChange / onFileSaved)", () => {
+  beforeEach(() => {
+    mockInvoke.mockReset().mockImplementation((cmd: string) => {
+      if (cmd === "default_export_profiles") return Promise.resolve([]);
+      if (cmd === "read_file") return Promise.resolve("loaded content");
+      return Promise.resolve(undefined);
+    });
+    mockOpen.mockReset();
+    mockSave.mockReset();
+    webviewWindows.length = 0;
+  });
+  afterEach(cleanup);
+
+  it("reports the full saved path via onPathChange after save-as", async () => {
+    const { ref, onPathChange } = renderEditor();
+    await waitFor(() => expect(ref.current).not.toBeNull());
+    mockSave.mockResolvedValue("C:\\docs\\note.md");
+    act(() => {
+      ref.current!.reloadDoc("changed content");
+    });
+    await act(async () => {
+      await ref.current!.saveFile();
+    });
+    expect(onPathChange).toHaveBeenCalledWith("C:\\docs\\note.md");
+  });
+
+  it("reports the opened file path via onPathChange", async () => {
+    const { ref, onPathChange } = renderEditor();
+    await waitFor(() => expect(ref.current).not.toBeNull());
+    mockOpen.mockResolvedValue("C:\\docs\\in.md");
+    await act(async () => {
+      await ref.current!.openFile();
+    });
+    expect(onPathChange).toHaveBeenCalledWith("C:\\docs\\in.md");
+  });
+
+  it("reports null via onPathChange when newDocument resets in place (not on window spawn)", async () => {
+    const { ref, onPathChange, onDirtyChange } = renderEditor({
+      initialDoc: "custom content",
+    });
+    await waitFor(() => expect(ref.current).not.toBeNull());
+    // 重置分支：fresh start（无路径、不脏）但文档非 START_DOC
+    await act(async () => {
+      await ref.current!.newDocument();
+    });
+    expect(webviewWindows).toHaveLength(0);
+    expect(onPathChange).toHaveBeenCalledWith(null);
+    // 脏文档走开新窗口分支：不触发 onPathChange
+    act(() => {
+      ref.current!.reloadDoc("typed stuff");
+    });
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
+    await act(async () => {
+      await ref.current!.newDocument();
+    });
+    expect(webviewWindows).toHaveLength(1);
+    expect(onPathChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports the restored file path via onPathChange on startup", async () => {
+    const { onPathChange } = renderEditor({
+      initialFilePath: "C:\\docs\\last.md",
+    });
+    await waitFor(() =>
+      expect(onPathChange).toHaveBeenCalledWith("C:\\docs\\last.md"),
+    );
+  });
+
+  it("reports a successful manual save via onFileSaved", async () => {
+    const { ref, onFileSaved } = renderEditor();
+    await waitFor(() => expect(ref.current).not.toBeNull());
+    mockSave.mockResolvedValue("C:\\docs\\note.md");
+    act(() => {
+      ref.current!.reloadDoc("changed content");
+    });
+    await act(async () => {
+      await ref.current!.saveFile();
+    });
+    expect(onFileSaved).toHaveBeenCalled();
+  });
+
+  it("reports a successful autosave via onFileSaved", async () => {
+    vi.useFakeTimers();
+    try {
+      const { ref, onDirtyChange, onFileSaved } = renderEditor({
+        autosaveEnabled: true,
+        autosaveIntervalSec: 15,
+        initialFilePath: "C:\\docs\\auto.md",
+        initialDoc: "start",
+      });
+      expect(ref.current).not.toBeNull();
+      act(() => {
+        ref.current!.reloadDoc("changed");
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(0);
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(0);
+      });
+      expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+      await act(async () => {
+        vi.advanceTimersByTime(15 * 1000);
+      });
+      expect(mockInvoke).toHaveBeenCalledWith("write_file", {
+        path: "C:\\docs\\auto.md",
+        content: "changed",
+      });
+      await act(async () => {
+        vi.advanceTimersByTime(0);
+      });
+      expect(onFileSaved).toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("Editor diff gutter (diffText)", () => {
+  beforeEach(() => {
+    mockInvoke.mockReset().mockImplementation((cmd: string) => {
+      if (cmd === "default_export_profiles") return Promise.resolve([]);
+      return Promise.resolve(undefined);
+    });
+  });
+  afterEach(cleanup);
+
+  it("installs the diff gutter from diffText and removes it when cleared", async () => {
+    const { container, rerender } = renderEditor({
+      diffText:
+        "@@ -1,2 +1,2 @@\n-old line 1\n-old line 2\n+new line 1\n+new line 2\n",
+    });
+    await waitFor(() => {
+      expect(container.querySelector(".cm-pandown-diff-gutter")).not.toBeNull();
+    });
+    // 该 hunk 把第 1、2 行解析为 modified → 两个 pd-diff-modified 标记
+    expect(
+      container.querySelectorAll(".cm-pandown-diff-gutter .pd-diff-modified"),
+    ).toHaveLength(2);
+    rerender(<Editor diffText={null} />);
+    await waitFor(() => {
+      expect(container.querySelector(".cm-pandown-diff-gutter")).toBeNull();
+    });
   });
 });
