@@ -1,5 +1,6 @@
 pub mod file;
 pub mod export;
+pub mod git;
 pub mod preview;
 
 /// Windows: prevent a spawned console binary (pandoc.exe) from opening a new

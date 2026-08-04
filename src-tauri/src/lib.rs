@@ -9,6 +9,8 @@ pub fn run() {
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_process::init())
         .invoke_handler(tauri::generate_handler![
+            commands::git::check_git,
+            commands::git::git_status,
             commands::file::read_file,
             commands::file::write_file,
             commands::export::check_pandoc,
