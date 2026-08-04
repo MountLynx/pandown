@@ -504,4 +504,19 @@ mod tests {
         assert_eq!(full.len(), 5);
         let _ = fs::remove_dir_all(&dir);
     }
+
+    #[test]
+    fn git_log_handles_special_subject_and_author() {
+        let dir = setup_repo("log-special");
+        let file = write_file(&dir, "a.md", "v1\n");
+        git_add(file.clone()).unwrap();
+        // author 带空格（repo 配置为 "Pandown Test"）+ subject 含 % 与中文
+        git_commit(file.clone(), "subject with % percent 中文".to_string()).unwrap();
+
+        let log = git_log(file.clone(), Some(20)).unwrap();
+        assert_eq!(log.len(), 1);
+        assert_eq!(log[0].subject, "subject with % percent 中文");
+        assert_eq!(log[0].author, "Pandown Test");
+        let _ = fs::remove_dir_all(&dir);
+    }
 }
