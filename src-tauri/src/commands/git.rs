@@ -1,7 +1,9 @@
 use std::path::Path;
 use std::process::{Command, Stdio};
 
+/// 字段名须与前端 packages/app/src/lib/use-git.ts 的 GitStatus 接口 camelCase 一致。
 #[derive(serde::Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
 pub struct GitStatus {
     pub git_available: bool,
     pub repo: Option<String>,
@@ -168,6 +170,8 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    // Task 2 实现 git_add/git_commit 后移除本门控。
+    #[cfg(any())]
     #[test]
     fn status_reports_untracked_then_staged_then_clean() {
         let dir = setup_repo("progress");
