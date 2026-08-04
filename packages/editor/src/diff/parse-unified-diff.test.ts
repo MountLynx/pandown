@@ -136,4 +136,18 @@ describe("parseUnifiedDiff", () => {
       { line: 6, type: "deleted" },
     ]);
   });
+
+  it("produces modified + clamped deleted on the same line for a tail replacement", () => {
+    // 10 行文件：第 10 行修改 + 旧第 11 行删除 → 删除钳到末行 10，与修改同行
+    const diff = [
+      "@@ -10,2 +10,1 @@",
+      "-old10",
+      "-old11",
+      "+new10",
+    ].join("\n") + "\n";
+    expect(parseUnifiedDiff(diff, 10)).toEqual([
+      { line: 10, type: "modified" },
+      { line: 10, type: "deleted" },
+    ]);
+  });
 });

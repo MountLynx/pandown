@@ -32,11 +32,25 @@ function buildMarkers(
   doc: Text,
   ranges: readonly DiffRange[],
 ): RangeSet<GutterMarker> {
-  const markers: Range<GutterMarker>[] = [];
+  // 同一行可能同时出现多个标记（如删除钳到末行撞上修改标记）——
+  // 每行只保留优先级最高的一个：deleted > modified > added。
+  const byLine = new Map<number, DiffLineType>();
   for (const r of ranges) {
     if (r.line < 1 || r.line > doc.lines) continue;
-    const from = doc.line(r.line).from;
-    markers.push(new DiffGutterMarker(r.type).range(from, from));
+    const existing = byLine.get(r.line);
+    const priority: Record<DiffLineType, number> = {
+      deleted: 3,
+      modified: 2,
+      added: 1,
+    };
+    if (existing === undefined || priority[r.type] > priority[existing]) {
+      byLine.set(r.line, r.type);
+    }
+  }
+  const markers: Range<GutterMarker>[] = [];
+  for (const [line, type] of byLine) {
+    const from = doc.line(line).from;
+    markers.push(new DiffGutterMarker(type).range(from, from));
   }
   return RangeSet.of(markers, true);
 }
