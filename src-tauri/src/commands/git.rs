@@ -42,8 +42,9 @@ fn git_diff_has_changes(file_path: &str, args: &[&str]) -> bool {
 
 #[tauri::command]
 pub fn check_git() -> bool {
-    Command::new("git")
-        .arg("--version")
+    let mut cmd = Command::new("git");
+    crate::commands::suppress_console(&mut cmd);
+    cmd.arg("--version")
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()
