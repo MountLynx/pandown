@@ -1,0 +1,106 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+
+export interface GitStatus {
+  gitAvailable: boolean;
+  repo: string | null;
+  hasCommits: boolean;
+  tracked: boolean;
+  staged: boolean;
+  modified: boolean;
+  ignored: boolean;
+}
+
+/**
+ * Git 配套功能状态编排：检测（打开/保存后自动刷新）+ 单文件 git 动作。
+ * 只针对 filePath 这一个文件操作；无路径（未保存新文档）时状态为 null。
+ */
+export function useGit(filePath: string | null, refreshSignal: number) {
+  const [status, setStatus] = useState<GitStatus | null>(null);
+  const [diffText, setDiffText] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [success, setSuccess] = useState<string | null>(null);
+  const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showSuccess = useCallback((message: string) => {
+    setSuccess(message);
+    if (successTimerRef.current) clearTimeout(successTimerRef.current);
+    successTimerRef.current = setTimeout(() => setSuccess(null), 3000);
+  }, []);
+
+  const refresh = useCallback(async (path: string | null) => {
+    if (!path) {
+      setStatus(null);
+      setDiffText(null);
+      setError(null);
+      return;
+    }
+    try {
+      const [nextStatus, nextDiff] = await Promise.all([
+        invoke<GitStatus>("git_status", { filePath: path }),
+        invoke<string>("git_diff", { filePath: path }),
+      ]);
+      setStatus(nextStatus);
+      setDiffText(nextDiff);
+      setError(null);
+    } catch (e) {
+      setStatus(null);
+      setDiffText(null);
+      setError(typeof e === "string" ? e : String(e));
+    }
+  }, []);
+
+  // 文件变化（打开/新建/另存为）与保存后自动刷新
+  useEffect(() => {
+    void refresh(filePath);
+  }, [filePath, refreshSignal, refresh]);
+
+  const runAction = useCallback(
+    async (action: () => Promise<unknown>, message: string) => {
+      setBusy(true);
+      setError(null);
+      try {
+        await action();
+        await refresh(filePath);
+        showSuccess(message);
+      } catch (e) {
+        setError(typeof e === "string" ? e : String(e));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [filePath, refresh, showSuccess],
+  );
+
+  const initRepo = useCallback(
+    () => runAction(() => invoke("git_init", { filePath }), "已创建仓库"),
+    [runAction, filePath],
+  );
+
+  const stageFile = useCallback(
+    () => runAction(() => invoke("git_add", { filePath }), "已暂存"),
+    [runAction, filePath],
+  );
+
+  const commitFile = useCallback(
+    (message: string) =>
+      runAction(() => invoke("git_commit", { filePath, message }), "已提交"),
+    [runAction, filePath],
+  );
+
+  /** 手动刷新（面板刷新按钮）。 */
+  const refreshNow = useCallback(() => void refresh(filePath), [refresh, filePath]);
+
+  return {
+    status,
+    diffText,
+    error,
+    busy,
+    success,
+    refreshNow,
+    initRepo,
+    stageFile,
+    commitFile,
+  };
+}
