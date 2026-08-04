@@ -1610,7 +1610,7 @@ import { useGit } from "./lib/use-git.ts";
   const git = useGit(gitPath, gitSaveTick);
 ```
 
-4. **保存前置 + 动作包装**（`handleToggleFocusMode` 之后）：
+4. **保存前置 + 动作包装**（**放在 `useGit` 实例化之后**——原计划的「handleToggleFocusMode 之后」在真实文件中位于 useGit 声明之前，handler 的 useCallback 依赖 `[ensureSaved, git]` 会触发 TS2448/TS2454 暂存死区错误；实施时已修正为 hook 之后，此处同步）：
 
 ```tsx
   // git 动作前确保磁盘内容最新（dirty 才保存；无路径时面板已禁用动作）
