@@ -116,6 +116,7 @@ describe("useGit", () => {
     mockInvoke.mockImplementation((cmd: string) => {
       if (cmd === "git_status") return Promise.resolve(repoStatus);
       if (cmd === "git_diff") return Promise.resolve("@@ -1,1 +1,1 @@\n");
+      if (cmd === "git_log") return Promise.resolve(repoCommits);
       return Promise.resolve(undefined);
     });
     const { result, rerender } = renderHook(
@@ -128,6 +129,7 @@ describe("useGit", () => {
     await waitFor(() => expect(result.current.status).toBeNull());
     expect(result.current.diffText).toBeNull();
     expect(result.current.error).toBeNull();
+    expect(result.current.commits).toBeNull();
   });
 
   it("discards stale responses when path changes mid-refresh", async () => {
