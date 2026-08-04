@@ -7,6 +7,8 @@ import {
   pandownLineNumbers,
   pandownLineSpacing,
   setAutoAlignEnabled,
+  diffGutterExtension,
+  parseUnifiedDiff,
   type CitationRenderer,
 } from "@pandown/editor";
 import {
@@ -66,6 +68,12 @@ interface EditorProps {
   bibliographyPath?: string;
   cslPath?: string;
   editorRef?: React.RefObject<EditorHandle | null>;
+  /** git diff 原始文本（--unified=0，来自 git_diff 命令）；null 表示不显示 diff 标记。 */
+  diffText?: string | null;
+  /** 报告当前文件的完整路径（打开/新建/另存为后变化），供 git 面板使用。 */
+  onPathChange?: (path: string | null) => void;
+  /** 保存/自动保存成功后通知（git 状态需要随之刷新）。 */
+  onFileSaved?: () => void;
 }
 
 /** Open a new document window; `path` (if given) is loaded directly via ?action=open. */
@@ -82,7 +90,7 @@ function openInNewWindow(path?: string): void {
   });
 }
 
-export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnabled = false, autosaveIntervalSec = 60, showLineNumbers = false, lineSpacing = 1.5, focusMode = false, onToggleFocusMode, selectionHighlight = true, onHeadingsChange, onFilePathChange, editorRef, onDocChange, onDirtyChange, extensions = [], citationRenderer = null, bibliographyPath, cslPath }: EditorProps) {
+export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnabled = false, autosaveIntervalSec = 60, showLineNumbers = false, lineSpacing = 1.5, focusMode = false, onToggleFocusMode, selectionHighlight = true, onHeadingsChange, onFilePathChange, editorRef, onDocChange, onDirtyChange, diffText = null, onPathChange, onFileSaved, extensions = [], citationRenderer = null, bibliographyPath, cslPath }: EditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   // Holds consumer-provided extensions (e.g. the citation hover tooltip).
   // Reconfigured in place so the EditorView is never recreated (which would
@@ -92,6 +100,7 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
   const lineNumbersCompartmentRef = useRef(new Compartment());
   const lineSpacingCompartmentRef = useRef(new Compartment());
   const focusModeCompartmentRef = useRef(new Compartment());
+  const diffCompartmentRef = useRef(new Compartment());
   const [view, setView] = useState<EditorView | null>(null);
   const [mode, setMode] = useState<"wysiwyg" | "split">("wysiwyg");
   const [filePath, setFilePath] = useState<string | null>(initialFilePath ?? null);
@@ -116,6 +125,10 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
   // captures a stale identity (view must never be recreated — that wipes the doc).
   const onDirtyChangeRef = useRef(onDirtyChange);
   onDirtyChangeRef.current = onDirtyChange;
+  const onPathChangeRef = useRef(onPathChange);
+  onPathChangeRef.current = onPathChange;
+  const onFileSavedRef = useRef(onFileSaved);
+  onFileSavedRef.current = onFileSaved;
 
   // Diff 编辑：右键菜单 + 弹窗
   const [ctxMenu, setCtxMenu] = useState<ContextMenuState | null>(null);
@@ -236,6 +249,7 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
       }
       setFilePath(path);
       notifyFilePath(path);
+      onPathChangeRef.current?.(path);
       // Snapshot the ACTUAL doc text — CodeMirror normalizes CRLF → LF, so the
       // raw `content` string would leave the doc spuriously dirty.
       markClean(view ? view.state.doc.toString() : content);
@@ -287,6 +301,7 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
       markClean(START_DOC);
       setFilePath(null);
       notifyFilePath(null);
+      onPathChangeRef.current?.(null);
     }
   }, [view, isFreshStart, markClean, notifyFilePath]);
 
@@ -305,11 +320,13 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
         await invoke("write_file", { path, content: output });
         setFilePath(path);
         notifyFilePath(path);
+        onPathChangeRef.current?.(path);
         await setStoredLastOpenedPath(path).catch(() => {});
       }
       markClean(content);
       savedEolRef.current = fileEol;
       showSavedHint(`已保存 ${new Date().toLocaleTimeString()}`);
+      onFileSavedRef.current?.();
       return true;
     } catch (e) {
       console.error("Failed to save file:", e);
@@ -364,6 +381,7 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
           ),
           lineSpacingCompartmentRef.current.of(pandownLineSpacing(lineSpacing)),
           focusModeCompartmentRef.current.of(pandownFocusMode(focusMode)),
+          diffCompartmentRef.current.of([]),
           EditorView.updateListener.of((update) => {
             if (update.docChanged || update.viewportChanged) {
               extractHeadingsFromView(update.view);
@@ -419,9 +437,30 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
     });
   }, [view, focusMode]);
 
+  // git diff 标记：diffText 为 null/空 → 移除扩展；否则解析并重配 gutter。
+  // 解析在这里做是因为「删除钳到末行」需要 doc.lines（编辑器才知道）。
+  useEffect(() => {
+    if (!view) return;
+    if (!diffText) {
+      view.dispatch({
+        effects: diffCompartmentRef.current.reconfigure([]),
+      });
+      return;
+    }
+    const ranges = parseUnifiedDiff(diffText, view.state.doc.lines);
+    view.dispatch({
+      effects: diffCompartmentRef.current.reconfigure(
+        diffGutterExtension(ranges),
+      ),
+    });
+  }, [view, diffText]);
+
   // Notify the parent of a startup-restored file path.
   useEffect(() => {
-    if (initialFilePath) notifyFilePath(initialFilePath);
+    if (initialFilePath) {
+      notifyFilePath(initialFilePath);
+      onPathChangeRef.current?.(initialFilePath);
+    }
   }, [initialFilePath, notifyFilePath]);
 
   // Autosave: write dirty named documents on the configured interval.
@@ -437,6 +476,7 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
           markClean(content);
           savedEolRef.current = fileEolRef.current;
           showSavedHint(`已自动保存 ${new Date().toLocaleTimeString()}`);
+          onFileSavedRef.current?.();
         })
         .catch((e) => console.error("Autosave failed:", e));
     }, autosaveIntervalSec * 1000);
