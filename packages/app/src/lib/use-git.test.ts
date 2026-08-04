@@ -1,4 +1,4 @@
-import { cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useGit, type GitStatus } from "./use-git.ts";
 
@@ -67,5 +67,83 @@ describe("useGit", () => {
     await waitFor(() =>
       expect(mockInvoke.mock.calls.length).toBeGreaterThan(callsBefore),
     );
+  });
+
+  it("stageFile invokes git_add and shows success while busy", async () => {
+    let resolveAdd!: () => void;
+    mockInvoke.mockImplementation((cmd: string) => {
+      if (cmd === "git_add") {
+        return new Promise<void>((res) => {
+          resolveAdd = res;
+        });
+      }
+      if (cmd === "git_status") return Promise.resolve(repoStatus);
+      if (cmd === "git_diff") return Promise.resolve("");
+      return Promise.resolve(undefined);
+    });
+    const { result } = renderHook(() => useGit("C:\\docs\\a.md", 0));
+    await waitFor(() => expect(result.current.status).toEqual(repoStatus));
+    act(() => {
+      void result.current.stageFile();
+    });
+    await waitFor(() => expect(result.current.busy).toBe(true));
+    await act(async () => {
+      resolveAdd();
+    });
+    expect(result.current.busy).toBe(false);
+    expect(result.current.success).toBe("已暂存");
+    expect(mockInvoke).toHaveBeenCalledWith("git_add", {
+      filePath: "C:\\docs\\a.md",
+    });
+  });
+
+  it("clears status/diff/error when path becomes null", async () => {
+    mockInvoke.mockImplementation((cmd: string) => {
+      if (cmd === "git_status") return Promise.resolve(repoStatus);
+      if (cmd === "git_diff") return Promise.resolve("@@ -1,1 +1,1 @@\n");
+      return Promise.resolve(undefined);
+    });
+    const { result, rerender } = renderHook(
+      ({ path }: { path: string | null }) => useGit(path, 0),
+      { initialProps: { path: "C:\\docs\\a.md" } as { path: string | null } },
+    );
+    await waitFor(() => expect(result.current.status).toEqual(repoStatus));
+    expect(result.current.diffText).toBe("@@ -1,1 +1,1 @@\n");
+    rerender({ path: null });
+    await waitFor(() => expect(result.current.status).toBeNull());
+    expect(result.current.diffText).toBeNull();
+    expect(result.current.error).toBeNull();
+  });
+
+  it("discards stale responses when path changes mid-refresh", async () => {
+    const statusB: GitStatus = { ...repoStatus, repo: "C:\\repoB" };
+    let resolveA!: (value: GitStatus) => void;
+    let statusCalls = 0;
+    mockInvoke.mockImplementation((cmd: string) => {
+      if (cmd === "git_status") {
+        statusCalls += 1;
+        if (statusCalls === 1) {
+          return new Promise<GitStatus>((res) => {
+            resolveA = res;
+          });
+        }
+        return Promise.resolve(statusB);
+      }
+      if (cmd === "git_diff") return Promise.resolve("diffB");
+      return Promise.resolve(undefined);
+    });
+    const { result, rerender } = renderHook(
+      ({ path }: { path: string | null }) => useGit(path, 0),
+      { initialProps: { path: "C:\\a.md" } },
+    );
+    // A 的刷新在途（git_status 挂起），切换到 B，B 先完成
+    rerender({ path: "C:\\b.md" });
+    await waitFor(() => expect(result.current.status).toEqual(statusB));
+    // 迟到的 A 响应必须被丢弃
+    await act(async () => {
+      resolveA(repoStatus);
+    });
+    expect(result.current.status).toEqual(statusB);
+    expect(result.current.diffText).toBe("diffB");
   });
 });

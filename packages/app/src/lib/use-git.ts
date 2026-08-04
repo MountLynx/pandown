@@ -22,6 +22,7 @@ export function useGit(filePath: string | null, refreshSignal: number) {
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
   const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const refreshIdRef = useRef(0);
 
   const showSuccess = useCallback((message: string) => {
     setSuccess(message);
@@ -30,6 +31,7 @@ export function useGit(filePath: string | null, refreshSignal: number) {
   }, []);
 
   const refresh = useCallback(async (path: string | null) => {
+    const id = ++refreshIdRef.current;
     if (!path) {
       setStatus(null);
       setDiffText(null);
@@ -41,10 +43,12 @@ export function useGit(filePath: string | null, refreshSignal: number) {
         invoke<GitStatus>("git_status", { filePath: path }),
         invoke<string>("git_diff", { filePath: path }),
       ]);
+      if (id !== refreshIdRef.current) return; // 过期请求：丢弃
       setStatus(nextStatus);
       setDiffText(nextDiff);
       setError(null);
     } catch (e) {
+      if (id !== refreshIdRef.current) return;
       setStatus(null);
       setDiffText(null);
       setError(typeof e === "string" ? e : String(e));
@@ -56,10 +60,19 @@ export function useGit(filePath: string | null, refreshSignal: number) {
     void refresh(filePath);
   }, [filePath, refreshSignal, refresh]);
 
+  // 卸载时清理成功提示定时器
+  useEffect(
+    () => () => {
+      if (successTimerRef.current) clearTimeout(successTimerRef.current);
+    },
+    [],
+  );
+
   const runAction = useCallback(
     async (action: () => Promise<unknown>, message: string) => {
       setBusy(true);
       setError(null);
+      setSuccess(null);
       try {
         await action();
         await refresh(filePath);
