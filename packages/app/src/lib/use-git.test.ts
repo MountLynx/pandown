@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useGit, type GitStatus } from "./use-git.ts";
+import { useGit, type GitCommit, type GitStatus } from "./use-git.ts";
 
 const mockInvoke = vi.fn();
 
@@ -18,6 +18,11 @@ const repoStatus: GitStatus = {
   ignored: false,
 };
 
+const repoCommits: GitCommit[] = [
+  { hash: "abc1234", author: "Mount", date: "2 hours ago", subject: "second commit" },
+  { hash: "def5678", author: "Mount", date: "2 days ago", subject: "first commit" },
+];
+
 describe("useGit", () => {
   afterEach(() => {
     cleanup();
@@ -29,19 +34,23 @@ describe("useGit", () => {
     await waitFor(() => expect(mockInvoke).not.toHaveBeenCalled());
     expect(result.current.status).toBeNull();
     expect(result.current.diffText).toBeNull();
+    expect(result.current.commits).toBeNull();
   });
 
-  it("with path → fetches status and diff", async () => {
+  it("with path → fetches status, diff and commits", async () => {
     mockInvoke.mockImplementation((cmd: string) => {
       if (cmd === "git_status") return Promise.resolve(repoStatus);
       if (cmd === "git_diff") return Promise.resolve("@@ -1,1 +1,1 @@\n");
+      if (cmd === "git_log") return Promise.resolve(repoCommits);
       return Promise.resolve(undefined);
     });
     const { result } = renderHook(() => useGit("C:\\docs\\a.md", 0));
     await waitFor(() => expect(result.current.status).toEqual(repoStatus));
     expect(result.current.diffText).toBe("@@ -1,1 +1,1 @@\n");
-    expect(mockInvoke).toHaveBeenCalledWith("git_status", {
+    expect(result.current.commits).toEqual(repoCommits);
+    expect(mockInvoke).toHaveBeenCalledWith("git_log", {
       filePath: "C:\\docs\\a.md",
+      limit: 20,
     });
   });
 
@@ -52,10 +61,16 @@ describe("useGit", () => {
       expect(result.current.error).toBe("File not found: C:\\docs\\a.md"),
     );
     expect(result.current.status).toBeNull();
+    expect(result.current.commits).toBeNull();
   });
 
   it("re-fetches when refreshSignal changes", async () => {
-    mockInvoke.mockResolvedValue(repoStatus);
+    mockInvoke.mockImplementation((cmd: string) => {
+      if (cmd === "git_status") return Promise.resolve(repoStatus);
+      if (cmd === "git_diff") return Promise.resolve("");
+      if (cmd === "git_log") return Promise.resolve(repoCommits);
+      return Promise.resolve(undefined);
+    });
     const { result, rerender } = renderHook(
       ({ path, signal }: { path: string | null; signal: number }) =>
         useGit(path, signal),
@@ -130,6 +145,7 @@ describe("useGit", () => {
         return Promise.resolve(statusB);
       }
       if (cmd === "git_diff") return Promise.resolve("diffB");
+      if (cmd === "git_log") return Promise.resolve(repoCommits);
       return Promise.resolve(undefined);
     });
     const { result, rerender } = renderHook(
@@ -145,5 +161,6 @@ describe("useGit", () => {
     });
     expect(result.current.status).toEqual(statusB);
     expect(result.current.diffText).toBe("diffB");
+    expect(result.current.commits).toEqual(repoCommits);
   });
 });

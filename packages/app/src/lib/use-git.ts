@@ -11,6 +11,13 @@ export interface GitStatus {
   ignored: boolean;
 }
 
+export interface GitCommit {
+  hash: string;
+  author: string;
+  date: string;
+  subject: string;
+}
+
 /**
  * Git 配套功能状态编排：检测（打开/保存后自动刷新）+ 单文件 git 动作。
  * 只针对 filePath 这一个文件操作；无路径（未保存新文档）时状态为 null。
@@ -18,6 +25,7 @@ export interface GitStatus {
 export function useGit(filePath: string | null, refreshSignal: number) {
   const [status, setStatus] = useState<GitStatus | null>(null);
   const [diffText, setDiffText] = useState<string | null>(null);
+  const [commits, setCommits] = useState<GitCommit[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
@@ -35,22 +43,26 @@ export function useGit(filePath: string | null, refreshSignal: number) {
     if (!path) {
       setStatus(null);
       setDiffText(null);
+      setCommits(null);
       setError(null);
       return;
     }
     try {
-      const [nextStatus, nextDiff] = await Promise.all([
+      const [nextStatus, nextDiff, nextCommits] = await Promise.all([
         invoke<GitStatus>("git_status", { filePath: path }),
         invoke<string>("git_diff", { filePath: path }),
+        invoke<GitCommit[]>("git_log", { filePath: path, limit: 20 }),
       ]);
       if (id !== refreshIdRef.current) return; // 过期请求：丢弃
       setStatus(nextStatus);
       setDiffText(nextDiff);
+      setCommits(nextCommits);
       setError(null);
     } catch (e) {
       if (id !== refreshIdRef.current) return;
       setStatus(null);
       setDiffText(null);
+      setCommits(null);
       setError(typeof e === "string" ? e : String(e));
     }
   }, []);
@@ -108,6 +120,7 @@ export function useGit(filePath: string | null, refreshSignal: number) {
   return {
     status,
     diffText,
+    commits,
     error,
     busy,
     success,
