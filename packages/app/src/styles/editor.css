@@ -44,6 +44,11 @@
      比专注模式更深——两者可同时开启且能区分。 */
   --selection-highlight: #d4e2f5;
 
+  /* Git diff 标记色：编辑区行号 gutter（修改蓝 / 新增绿 / 删除位置红线） */
+  --diff-added: #2da44e;
+  --diff-modified: #1a6fb5;
+  --diff-deleted: #cf222e;
+
   /* Shadows */
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.06);
@@ -1147,4 +1152,158 @@ html, body {
 
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(0, 0, 0, 0.20);
+}
+
+/* ── Git diff gutter（编辑区行级 diff 提示） ────────── */
+
+.cm-pandown-diff-gutter {
+  width: 6px;
+}
+.cm-pandown-diff-gutter .cm-gutterElement {
+  position: relative;
+  padding: 0;
+}
+.pd-diff-added,
+.pd-diff-modified {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+}
+.pd-diff-added {
+  background: var(--diff-added);
+}
+.pd-diff-modified {
+  background: var(--diff-modified);
+}
+/* 删除位置：目标行号槽顶部画红线 */
+.pd-diff-deleted {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--diff-deleted);
+}
+
+/* ── Git 面板（侧边栏） ──────────────────────────── */
+
+.pandown-git-panel {
+  width: var(--sidebar-width);
+  min-width: var(--sidebar-width);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-surface);
+  border-right: 1px solid var(--border-default);
+  overflow-y: auto;
+}
+.pandown-git-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.pandown-git-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-heading);
+}
+.pandown-git-refresh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+}
+.pandown-git-refresh:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.pandown-git-refresh:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.pandown-git-success {
+  margin: 8px 12px 0;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: rgba(45, 164, 78, 0.12);
+  color: var(--diff-added);
+  font-size: 12px;
+}
+.pandown-git-error {
+  margin: 8px 12px 0;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: rgba(207, 34, 46, 0.08);
+  color: var(--diff-deleted);
+  font-size: 12px;
+  word-break: break-all;
+}
+.pandown-git-body {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+}
+.pandown-git-hint {
+  margin: 0;
+  color: var(--text-secondary);
+}
+.pandown-git-repo {
+  margin: 0;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pandown-git-action {
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+  color: var(--text-heading);
+  border-radius: 4px;
+  padding: 5px 10px;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.pandown-git-action:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.pandown-git-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.pandown-git-commit-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+.pandown-git-commit-input {
+  border: 1px solid var(--border-default);
+  border-radius: 4px;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-family: var(--font-sans);
+  color: var(--text-heading);
+  background: var(--bg-surface);
+}
+.pandown-git-commit-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.pandown-git-commit-actions {
+  display: flex;
+  gap: 8px;
 }
