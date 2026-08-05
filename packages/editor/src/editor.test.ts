@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { redo, undo } from "@codemirror/commands";
+import { searchPanelOpen } from "@codemirror/search";
 import { pandownEditor } from "./editor.ts";
 
 function createView(doc = "hello world") {
@@ -44,6 +45,33 @@ describe("pandownEditor history", () => {
     expect(
       bindings.some((b) => b.key === "Mod-z" && b.preventDefault),
     ).toBe(true);
+    view.destroy();
+  });
+});
+
+describe("pandownEditor search", () => {
+  // Regression: Ctrl+F used to fall through to the WebView's native
+  // find-in-page, which searches only the rendered DOM — so it matched
+  // sidebar UI and could not find text outside the editor viewport
+  // (CodeMirror only renders visible lines).
+  it("binds Mod-f so Ctrl+F opens the CodeMirror search panel and never reaches the browser", () => {
+    const view = createView();
+    const bindings = view.state.facet(keymap).flat();
+    const binding = bindings.find((b) => b.key === "Mod-f");
+    expect(binding).toBeDefined();
+
+    // A handled binding (run → true) makes CM preventDefault on the keydown,
+    // which is what stops the WebView's native find from firing.
+    const evt = new KeyboardEvent("keydown", {
+      key: "f",
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    view.contentDOM.dispatchEvent(evt);
+
+    expect(evt.defaultPrevented).toBe(true);
+    expect(searchPanelOpen(view.state)).toBe(true);
     view.destroy();
   });
 });

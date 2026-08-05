@@ -3,6 +3,7 @@ import { codeFolding } from "@codemirror/language";
 import { type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { history, historyKeymap } from "@codemirror/commands";
+import { search, searchKeymap } from "@codemirror/search";
 import { syntaxTree } from "@codemirror/language";
 import { GFM } from "@lezer/markdown";
 import { pandownExtensions } from "@pandown/grammar";
@@ -83,6 +84,12 @@ export function pandownEditor(config: PandownEditorConfig = {}): Extension {
     // positions and undoes unrelated native edits (e.g. sidebar inputs).
     history(),
     keymap.of(historyKeymap),
+    // Ctrl+F: CodeMirror's own search panel. Without it, Ctrl+F falls
+    // through to the WebView's native find-in-page, which searches only
+    // the rendered DOM — matching sidebar UI and missing text outside the
+    // editor viewport (CodeMirror only renders visible lines).
+    search({ top: true }),
+    keymap.of(searchKeymap),
     pandownPlugins([formattingPlugin, tablePlugin, ...plugins]),
     wysiwygExtension(),
     mathHoverPlugin,
