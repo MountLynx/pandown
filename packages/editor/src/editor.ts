@@ -13,6 +13,7 @@ import { pandownHighlightStyle } from "./highlight.ts";
 import { wysiwygExtension } from "./wysiwyg/index.ts";
 import { citationDecorationExtension } from "./citation.ts";
 import { formattingPlugin } from "./commands/index.ts";
+import { replaceToggleExtension, toggleReplaceRow } from "./replace-toggle.ts";
 import { registerRenderer } from "./renderers.ts";
 import { tablePlugin } from "./table/plugin.ts";
 import { mathHoverPlugin } from "./math/math-hover.ts";
@@ -90,12 +91,15 @@ export function pandownEditor(config: PandownEditorConfig = {}): Extension {
     // editor viewport (CodeMirror only renders visible lines).
     search({ top: true }),
     keymap.of(searchKeymap),
+    replaceToggleExtension,
     pandownPlugins([formattingPlugin, tablePlugin, ...plugins]),
     wysiwygExtension(),
     mathHoverPlugin,
     citations ? citationDecorationExtension : [],
     keymap.of([
       { key: "Enter", run: handleTableEnter },
+      // Alt+R: VS Code 同款，切换搜索面板替换行的展开/收起
+      { key: "Alt-r", run: toggleReplaceRow },
       // Tab: context-aware — table → next cell, code/list → 4-space indent, else → tab
       { key: "Tab", run: (view) => {
         const pos = view.state.selection.main.from;
