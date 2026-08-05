@@ -58,3 +58,20 @@ Ctrl+F 已修复为打开 CodeMirror 搜索面板，但默认样式简陋：裸�
 - 可见匹配计数、搜索历史（CM 默认无，需插件）
 - 深色主题适配（应用目前仅浅色主题）
 - 面板行为改动（默认面板结构、键盘交互 F3/Mod-g 保持原样）
+
+## 追加（2026-08-05）：VS Code 式可折叠替换框
+
+用户实测反馈：flex 布局下 `<br>` 未按预期强制换行（Chromium 对 flex 容器内 `<br>` 的处理不可靠），replace 输入框排进了第一行。用户要求默认收起替换框，交互对齐 VS Code 检索框。
+
+| 决策点 | 结论 |
+|---|---|
+| 默认状态 | 替换行（`<br>`、replace 输入框、replace/replaceAll 按钮）默认 `display: none` |
+| 展开开关 | 查找框右侧注入 chevron 按钮（VS Code 同位置：查找框与关闭 × 之间），点击展开/收起；展开时自动聚焦替换框，收起时聚焦回查找框；chevron 展开态旋转 180° + accent 色 |
+| 实现位置 | `packages/editor/src/replace-toggle.ts` 的 `ViewPlugin`（框架无关，注入按钮 + 切换 `cm-pandown-replace-open` 类 + 焦点管理）；视觉样式在 app 的 `editor.css` |
+| 快捷键 | Alt+R 切换（VS Code 同款）：编辑器焦点由 CM keymap 处理；搜索面板内焦点由面板级 keydown 监听处理 |
+| 面板重开 | 重置为收起态 |
+| 换行修复 | 替换行独立成行改用 replace 输入框自身 `flex-basis: 100%`（flex 标准手法，不依赖 `<br>`；`<br>` 恒 `display: none`） |
+| 关闭按钮避让 | 面板 `padding-right` 改为 28px（替代原查找框 `margin-right: 24px` workaround），关闭 × 不再压住输入框 |
+
+涉及文件追加：`packages/editor/src/replace-toggle.ts`（新建）、`packages/editor/src/replace-toggle.test.ts`（新建）、`packages/editor/src/editor.ts`（注册扩展 + Alt-r 绑定）、`packages/app/src/styles/editor.css`（替换行收起/展开 + chevron 样式 + padding 调整）。
+
