@@ -34,37 +34,89 @@ function linesSimilar(a: string, b: string): boolean {
   return overlap / Math.max(wa.length, wb.length) > 0.6;
 }
 
-function refineLineChanges(changes: Change[]): Change[] {
+/** 按行拆分并记录每行的起始偏移（保留原始行终止符）。 */
+interface LineSplit {
+  text: string;
+  lines: string[];
+  /** lines[i] 在 text 中的起始偏移 */
+  offsets: number[];
+}
+
+function splitLines(text: string): LineSplit {
+  const lines = text.split("\n");
+  const offsets: number[] = new Array(lines.length);
+  let off = 0;
+  for (let i = 0; i < lines.length; i++) {
+    offsets[i] = off;
+    off += lines[i].length + 1;
+  }
+  return { text, lines, offsets };
+}
+
+/** 取 [start, end) 行区间在原文中的精确切片（末行无 "\n" 时保持原样）。 */
+function sliceLines(split: LineSplit, start: number, end: number): string {
+  const to = end < split.lines.length ? split.offsets[end] : split.text.length;
+  return split.text.slice(split.offsets[start], to);
+}
+
+/**
+ * 在 removed+added 配对块内按"行相似度"重新交错，让改动行成对出现。
+ * 重建的值必须是原文的精确切片：旧实现用 join("\n") + "\n" 拼接，
+ * 会给无结尾换行的末行强加幻影 "\n"，并丢弃空行，导致下游按
+ * value.length 推进的文档位置漂移（装饰越过文档末尾 → RangeError）。
+ */
+export function refineLineChanges(changes: Change[]): Change[] {
   const result: Change[] = [];
   for (let i = 0; i < changes.length; i++) {
     const cur = changes[i];
     if (cur.removed) {
       const next = changes[i + 1];
       if (next && next.added) {
-        const rLines = cur.value.split("\n").filter((l: string) => l !== "");
-        const aLines = next.value.split("\n").filter((l: string) => l !== "");
+        const rSplit = splitLines(cur.value);
+        const aSplit = splitLines(next.value);
+        const rLines = rSplit.lines;
+        const aLines = aSplit.lines;
+        // 真实行数（split 末尾的空串只是结尾 "\n" 产生的伪行）
+        const rCount = cur.value.endsWith("\n") ? rLines.length - 1 : rLines.length;
+        const aCount = next.value.endsWith("\n") ? aLines.length - 1 : aLines.length;
         let ri = 0, ai = 0;
-        const rBuf: string[] = [], aBuf: string[] = [];
-        function emitBuf(): void {
-          if (rBuf.length > 0) { result.push({ value: rBuf.join("\n") + "\n", removed: true, added: false, count: rBuf.length }); rBuf.length = 0; }
-          if (aBuf.length > 0) { result.push({ value: aBuf.join("\n") + "\n", added: true, removed: false, count: aBuf.length }); aBuf.length = 0; }
+        // 待 flush 的行区间 [start, end)
+        let rBufStart = 0, rBufEnd = 0;
+        let aBufStart = 0, aBufEnd = 0;
+        function pushR(idx: number): void {
+          if (rBufStart === rBufEnd) rBufStart = idx;
+          rBufEnd = idx + 1;
         }
-        while (ri < rLines.length && ai < aLines.length) {
-          if (linesSimilar(rLines[ri], aLines[ai])) {
-            emitBuf();
-            const rP: string[] = [], aP: string[] = [];
-            while (ri < rLines.length && ai < aLines.length && linesSimilar(rLines[ri], aLines[ai])) { rP.push(rLines[ri++]); aP.push(aLines[ai++]); }
-            result.push({ value: rP.join("\n") + "\n", removed: true, added: false, count: rP.length });
-            result.push({ value: aP.join("\n") + "\n", added: true, removed: false, count: aP.length });
-          } else {
-            let moved = false;
-            if (ri + 1 < rLines.length && linesSimilar(rLines[ri + 1], aLines[ai])) { rBuf.push(rLines[ri++]); moved = true; }
-            else if (ai + 1 < aLines.length && linesSimilar(rLines[ri], aLines[ai + 1])) { aBuf.push(aLines[ai++]); moved = true; }
-            if (!moved) rBuf.push(rLines[ri++]);
+        function pushA(idx: number): void {
+          if (aBufStart === aBufEnd) aBufStart = idx;
+          aBufEnd = idx + 1;
+        }
+        function emitBuf(): void {
+          if (rBufStart < rBufEnd) {
+            result.push({ value: sliceLines(rSplit, rBufStart, rBufEnd), removed: true, added: false, count: rBufEnd - rBufStart });
+            rBufStart = rBufEnd = 0;
+          }
+          if (aBufStart < aBufEnd) {
+            result.push({ value: sliceLines(aSplit, aBufStart, aBufEnd), added: true, removed: false, count: aBufEnd - aBufStart });
+            aBufStart = aBufEnd = 0;
           }
         }
-        while (ri < rLines.length) rBuf.push(rLines[ri++]);
-        while (ai < aLines.length) aBuf.push(aLines[ai++]);
+        while (ri < rCount && ai < aCount) {
+          if (linesSimilar(rLines[ri], aLines[ai])) {
+            emitBuf();
+            const rStart = ri, aStart = ai;
+            while (ri < rCount && ai < aCount && linesSimilar(rLines[ri], aLines[ai])) { ri++; ai++; }
+            result.push({ value: sliceLines(rSplit, rStart, ri), removed: true, added: false, count: ri - rStart });
+            result.push({ value: sliceLines(aSplit, aStart, ai), added: true, removed: false, count: ai - aStart });
+          } else {
+            let moved = false;
+            if (ri + 1 < rCount && linesSimilar(rLines[ri + 1], aLines[ai])) { pushR(ri); ri++; moved = true; }
+            else if (ai + 1 < aCount && linesSimilar(rLines[ri], aLines[ai + 1])) { pushA(ai); ai++; moved = true; }
+            if (!moved) { pushR(ri); ri++; }
+          }
+        }
+        while (ri < rCount) { pushR(ri); ri++; }
+        while (ai < aCount) { pushA(ai); ai++; }
         emitBuf();
         i++;
       } else { result.push(cur); }
