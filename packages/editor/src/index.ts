@@ -72,7 +72,7 @@ export {
 } from "./table/index.ts";
 
 // Math
-export { mathHoverPlugin, findMathRanges } from "./math/index.ts";
+export { mathHoverPlugin, findMathRanges, renderMathToHtml } from "./math/index.ts";
 
 // Preview renderer
 export {

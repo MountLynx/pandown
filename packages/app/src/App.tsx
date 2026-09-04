@@ -17,6 +17,7 @@ import {
 } from "./components/SidebarRail.tsx";
 import { CitationPanel } from "./components/CitationPanel.tsx";
 import { GitPanel } from "./components/GitPanel.tsx";
+import { SymbolsPanel } from "./components/SymbolsPanel.tsx";
 import { useGit } from "./lib/use-git.ts";
 import { CitationEngine } from "./lib/citation-engine.ts";
 import { resolveCsl } from "./lib/csl-resolve.ts";
@@ -493,6 +494,8 @@ export function App() {
             headings={headings}
             onJumpTo={(pos) => editorRef.current?.jumpTo(pos)}
           />
+        ) : activeSidebar === "symbols" ? (
+          <SymbolsPanel onInsert={handleInsert} />
         ) : activeSidebar === "git" ? (
           <GitPanel
             filePath={gitPath}
