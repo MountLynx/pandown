@@ -34,7 +34,11 @@ export function ExportDialog({
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    invoke<ExportProfile[]>("default_export_profiles").then(setProfiles);
+    invoke<ExportProfile[]>("default_export_profiles").then(setProfiles).catch(
+      (error) => {
+        console.error("[export] failed to load export profiles", error);
+      },
+    );
   }, []);
 
   // Auto-select the first profile when profiles load
