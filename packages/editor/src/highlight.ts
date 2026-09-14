@@ -30,6 +30,12 @@ const highlightStyle = HighlightStyle.define([
   // Quotes（只绿色不加斜体：避免与引用内 **加粗** 等标记的斜体视觉混淆）
   { tag: t.quote, color: "#5cb85c" },
 
+  // HTML（lang-markdown 默认嵌套 htmlTagLanguage 解析）：沿用既有配色——
+  // 标签名用链接蓝，属性名用语法标记的静默灰，属性值用引用绿
+  { tag: t.tagName, color: "#1A6FB5" },
+  { tag: t.attributeName, color: "#9E9E9E" },
+  { tag: t.attributeValue, color: "#5cb85c" },
+
   // Pandoc extensions
   {
     tag: pandocSuperscript,

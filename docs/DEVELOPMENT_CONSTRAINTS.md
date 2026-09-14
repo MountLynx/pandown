@@ -53,6 +53,7 @@ Markdown 语法解析规则。关键函数：
 **对照要点：**
 - 上下标 `^text^` / `~text~` 要求标记与内容之间**无空格**（`litBetweenNoSpace`）
 - 原始 HTML 透传到输出（不转义）
+- **预览侧有意偏差（2026-09-14）**：预览对原始 HTML 采用**白名单透传**（`preview-renderer/whitelist.ts`，首批 `<br>`、`<u>`、`<mark>`、`<span style="color:…">`），白名单外一律转义为文字显示——pandoc 是全量透传，这是为 webview 安全与行为可预期性做出的差异。白名单 HTML 的渲染输出与 pandoc 一致；注意 pandoc 导出 **Word/PDF 时会丢弃 raw HTML**（pandoc 固有行为），HTML 样式只在 HTML 系输出生效。编辑器侧对全量 HTML 语法着色（lang-markdown 默认嵌套 htmlTagLanguage + `highlight.ts` 的 tagName/attributeName/attributeValue 样式），高亮不代表白名单支持
 
 ---
 

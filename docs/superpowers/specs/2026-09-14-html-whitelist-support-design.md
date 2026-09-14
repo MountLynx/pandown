@@ -22,7 +22,7 @@
 | span 的 style | 仅允许 `color` 一条声明（值中出现分号即拒绝）；色值只做字符集限制（非空，排除引号、`<`、`>`、分号），**不校验是否为合法颜色**——非法值由浏览器忽略，行为与 pandoc/浏览器一致；名称、#hex、rgb()/rgba()/hsl() 均可写；标签与属性大小写不敏感（`/i` 正则） |
 | 开闭配对 | 不做配对校验（逐 tag 校验，与 markdown-it/html_inline 语义一致）；未闭合 `<span>` 的样式影响限于所在段落（浏览器在块元素闭合处自动闭合） |
 | 未命中白名单 | 维持 `html: false` 的转义显示行为，可预期、可发现 |
-| 编辑器高亮 | 对所有 HTML 语法着色（源码视图常规做法，不代表全部支持渲染），用 `@codemirror/lang-html` 嵌套（官方机制 `htmlTagLanguage`），新增 1 个依赖 |
+| 编辑器高亮 | 对所有 HTML 语法着色（源码视图常规做法，不代表全部支持渲染）；lang-markdown 默认嵌套 HTML 语言已开启（实现时确认无需新增依赖），只补 `highlight.ts` 高亮样式 |
 | 消毒 | 不需要独立 sanitizer——白名单即消毒，`<script>`/`on*` 事件属性/`javascript:` 天然进不来 |
 | 预期管理 | pandoc 导出 **Word/PDF 时会丢弃 raw HTML**（pandoc 固有行为），HTML 样式只在 HTML 系输出生效 |
 
@@ -55,11 +55,12 @@ export function isWhitelistedHtml(text: string): boolean;
 
 ### 编辑器侧（`packages/editor`）
 
+> 实现修正：lang-markdown 6.5.x 的 `htmlTagLanguage` **默认已是** `html({ matchClosingTags: false })`，嵌套 HTML 解析与自动补全本就开启，无需新增依赖、无需改 `editor.ts`——真正缺的只是高亮样式。
+
 | 文件 | 改动 |
 |---|---|
-| `packages/editor/package.json` | 新增依赖 `@codemirror/lang-html` |
-| `packages/editor/src/editor.ts` | `markdown({ extensions: [GFM, pandownExtensions], htmlTagLanguage: html({ matchClosingTags: false }) })` |
-| `packages/editor/src/highlight.ts` | 新增 `t.tagName`/`t.attributeName`/`t.attributeValue` 三条样式，色值沿用现有配色体系（静默灰 `#9E9E9E`、链接蓝 `#1A6FB5` 一族） |
+| `packages/editor/src/highlight.ts` | 新增 `t.tagName`/`t.attributeName`/`t.attributeValue` 三条样式，色值沿用现有配色体系（链接蓝 `#1A6FB5`、静默灰 `#9E9E9E`、引用绿 `#5cb85c`） |
+| `packages/editor/src/editor.test.ts` | 新增 HTML 语法套件：嵌套解析（`resolveInner` 断言 TagName/OpenTag/Element、AttributeName/AttributeValue，`ensureSyntaxTree` 强制完整解析；注意 overlay mount 不被 `tree.iterate()` 遍历）与 `highlightTree` 高亮着色断言 |
 
 ### 文档
 

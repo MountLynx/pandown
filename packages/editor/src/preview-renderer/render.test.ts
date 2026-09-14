@@ -274,3 +274,72 @@ describe("renderPreview with citation renderer", () => {
     expect(html).toContain('<span class="citation">[@smith2020]</span>');
   });
 });
+
+describe("whitelisted HTML in preview", () => {
+  it("renders a whitelisted colored span raw", () => {
+    const html = render('<span style="color:red">红字</span>');
+    expect(html).toContain('<span style="color:red">红字</span>');
+    expect(html).not.toContain("&lt;span");
+  });
+
+  it("renders <mark>, <u> and <br> raw", () => {
+    const html = render("<mark>高亮</mark>、<u>下划线</u>与<br>换行");
+    expect(html).toContain("<mark>高亮</mark>");
+    expect(html).toContain("<u>下划线</u>");
+    expect(html).toContain("<br>换行");
+  });
+
+  it("renders whitelisted HTML together with markdown inline syntax", () => {
+    const html = render('**加粗** 与 <span style="color: blue">蓝字</span>');
+    expect(html).toContain("<strong>加粗</strong>");
+    expect(html).toContain('<span style="color: blue">蓝字</span>');
+  });
+
+  it("escapes non-whitelisted inline tags to literal text", () => {
+    const html = render('<font color="red">红字</font>');
+    expect(html).not.toContain("<font");
+    expect(html).toContain("&lt;font color=&quot;red&quot;&gt;红字&lt;/font&gt;");
+  });
+
+  it("escapes dangerous HTML even in whitelisted tag shape", () => {
+    const html = render('<span style="color:red;font-size:40px">大字</span>');
+    // 标签未渲染（转义为文字），多声明 style 不会生效
+    expect(html).not.toContain('<span style="color:red;font-size:40px">');
+    expect(html).toContain("&lt;span");
+  });
+
+  it("escapes block-level HTML on its own line", () => {
+    const html = render("段落前的文字\n\n<div>块级内容</div>\n\n段落后的文字");
+    expect(html).not.toContain("<div>块级内容</div>");
+    expect(html).toContain("&lt;div&gt;块级内容&lt;/div&gt;");
+  });
+
+  it("keeps whitelisted HTML in the rendered-text column mapping", () => {
+    expect(renderLineText('<span style="color:red">红字</span>')).toBe("红字");
+    expect(renderLineText("上<br>下")).toBe("上下");
+    expect(renderLineText("<u>下划线</u>")).toBe("下划线");
+  });
+
+  it("wraps whitelisted HTML inside the line-data span without breaking it", () => {
+    const html = render('<span style="color:red">红字</span>', undefined, {
+      includeLineData: true,
+    });
+    expect(html).toContain(
+      '<p data-line="1" data-lines="1"><span data-line="1"><span style="color:red">红字</span></span></p>',
+    );
+  });
+
+  it("leaves annotated output identical to plain when line spans are removed", () => {
+    // strip 护栏要求内容里没有真实 </span>，故用 <u>/<mark> 验证等价性
+    const doc = "<u>下划线</u>与 <mark>高亮</mark>";
+    const plain = render(doc);
+    const annotated = render(doc, undefined, { includeLineData: true });
+    const strip = (s: string) =>
+      s
+        .replace(/<span data-line="\d+">/g, "")
+        .replace(/<\/span>/g, "")
+        .replace(/\sdata-line="[^"]*"/g, "")
+        .replace(/\sdata-lines="[^"]*"/g, "");
+    expect(strip(annotated)).toBe(plain);
+  });
+});

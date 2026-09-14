@@ -3,6 +3,7 @@ import Token from "markdown-it/lib/token.mjs";
 import type { EditorState } from "@codemirror/state";
 import { htmlShell } from "./template.ts";
 import { pandocPlugin, setCitationRenderer } from "./plugins.ts";
+import { isWhitelistedHtml } from "./whitelist.ts";
 
 /** A single citation to render: pandoc key plus optional locator (e.g. "p. 12"). */
 export interface CitationRequest {
@@ -38,9 +39,12 @@ export interface RenderPreviewOptions {
  * - GFM tables, strikethrough, and linkify enabled
  * - Custom pandoc extension plugin: superscript ^text^, subscript ~text~, citation [@key]
  * - Math ($...$, $$...$$) is passed through as raw LaTeX tokens
+ * - Raw HTML passes through a whitelist (whitelist.ts): whitelisted tags render
+ *   raw like pandoc does; everything else is escaped to literal text. 行注解的
+ *   合成 token 走独立的 pandown_line_span 规则，不经白名单。
  */
 const md = new MarkdownIt({
-  html: false,
+  html: true,
   linkify: true,
   typographer: false,
   breaks: false,
@@ -48,6 +52,19 @@ const md = new MarkdownIt({
   // GFM: ~~strikethrough~~
   .enable("strikethrough")
   .use(pandocPlugin);
+
+// 白名单内的行内 HTML 原样输出（与 pandoc raw_html 透传一致），白名单外转义。
+md.renderer.rules.html_inline = (tokens, idx) => {
+  const content = tokens[idx].content;
+  return isWhitelistedHtml(content) ? content : md.utils.escapeHtml(content);
+};
+
+// 块级 HTML 首批无白名单条目：一律转义显示原文。
+md.renderer.rules.html_block = (tokens, idx) =>
+  md.utils.escapeHtml(tokens[idx].content);
+
+// 行注解（includeLineData）注入的合成行 span，结构性质，原样输出。
+md.renderer.rules.pandown_line_span = (tokens, idx) => tokens[idx].content;
 
 /**
  * Render the full editor state to an HTML preview string.
@@ -153,7 +170,9 @@ function wrapInlineLines(children: Token[], startLine: number): Token[] {
 }
 
 function htmlInlineToken(content: string): Token {
-  const token = new Token("html_inline", "", 0);
+  // 自定义类型：不能复用 html_inline——开启 html 后那类 token 会经白名单
+  // 校验，结构性的行 span 会被当成未白名单 HTML 转义掉。
+  const token = new Token("pandown_line_span", "", 0);
   token.content = content;
   return token;
 }
