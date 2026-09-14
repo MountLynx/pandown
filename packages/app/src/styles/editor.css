@@ -1008,6 +1008,12 @@ html, body {
 .cm-pandown-strong { font-weight: 700; }
 .cm-pandown-emphasis { font-style: italic; }
 .cm-pandown-strikethrough { text-decoration: line-through; }
+/* 白名单 HTML 的带样式源码：u 下划线 / mark 高亮（span 颜色走内联 style） */
+.cm-pandown-underline { text-decoration: underline; }
+.cm-pandown-mark {
+  background-color: rgba(255, 235, 59, 0.45);
+  border-radius: 2px;
+}
 .cm-pandown-inline-code {
   font-family: var(--font-mono);
   font-size: 0.9em;

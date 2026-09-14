@@ -11,6 +11,7 @@ import { type PandownPlugin, pandownPlugins } from "./plugin.ts";
 import { pandownTheme } from "./theme.ts";
 import { pandownHighlightStyle } from "./highlight.ts";
 import { wysiwygExtension } from "./wysiwyg/index.ts";
+import { htmlRenderer } from "./wysiwyg/html-renderers.ts";
 import { citationDecorationExtension } from "./citation.ts";
 import { formattingPlugin } from "./commands/index.ts";
 import { replaceToggleExtension, toggleReplaceRow } from "./replace-toggle.ts";
@@ -48,7 +49,7 @@ function registerBuiltinRenderers(): void {
     inlineCodeRenderer, superscriptRenderer, subscriptRenderer,
     headingRenderer, heading2Renderer, heading3Renderer,
     heading4Renderer, heading5Renderer, heading6Renderer,
-    blockquoteRenderer, linkRenderer,
+    blockquoteRenderer, linkRenderer, htmlRenderer,
   ];
   for (const r of renderers) registerRenderer(r);
 }

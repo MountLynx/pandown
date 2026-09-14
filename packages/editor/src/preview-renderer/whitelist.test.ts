@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { htmlWhitelist, isWhitelistedHtml } from "./whitelist.ts";
+import {
+  htmlWhitelist,
+  inlineHtmlStyle,
+  isWhitelistedHtml,
+} from "./whitelist.ts";
 
 describe("isWhitelistedHtml", () => {
   it("accepts <br> variants", () => {
@@ -92,5 +96,35 @@ describe("isWhitelistedHtml: trailing semicolons", () => {
     expect(
       isWhitelistedHtml('<span style="color: red; font-weight: bold">'),
     ).toBe(false);
+  });
+});
+
+describe("inlineHtmlStyle", () => {
+  it("extracts the color from a whitelisted span opener", () => {
+    expect(inlineHtmlStyle('<span style="color: blue;">')).toEqual({
+      kind: "span-color",
+      color: "blue",
+    });
+    expect(inlineHtmlStyle('<span style="color:#ff0000">')).toEqual({
+      kind: "span-color",
+      color: "#ff0000",
+    });
+    expect(inlineHtmlStyle("<span style='color: rgb(1, 2, 3)'>")).toEqual({
+      kind: "span-color",
+      color: "rgb(1, 2, 3)",
+    });
+  });
+
+  it("recognizes u and mark openers", () => {
+    expect(inlineHtmlStyle("<u>")).toEqual({ kind: "u" });
+    expect(inlineHtmlStyle("<mark>")).toEqual({ kind: "mark" });
+  });
+
+  it("returns null for closers and non-styled tags", () => {
+    expect(inlineHtmlStyle("</span>")).toBeNull();
+    expect(inlineHtmlStyle("</u>")).toBeNull();
+    expect(inlineHtmlStyle("<br>")).toBeNull();
+    expect(inlineHtmlStyle('<span style="color:red;font-size:40px">')).toBeNull();
+    expect(inlineHtmlStyle('<div class="x">')).toBeNull();
   });
 });

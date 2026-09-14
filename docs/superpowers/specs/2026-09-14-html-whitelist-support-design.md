@@ -72,7 +72,7 @@ export function isWhitelistedHtml(text: string): boolean;
 
 - **导出命令**（`src-tauri/src/commands/export.rs`/`preview.rs`）：pandoc 原生透传，不动
 - **preview.css**：零改动——`mark`/`u`/`br` 用浏览器默认样式，恰与 pandoc HTML 输出在浏览器中的表现一致
-- **wysiwyg 引擎**：不在编辑器内隐藏/渲染 HTML 标签（后续可选：注册 `HTMLTag` renderer 做显示优化，本次明确不做）
+- **wysiwyg 引擎**：首版不在编辑器内隐藏/渲染 HTML 标签。**2026-09-14 追加（用户确认）**：编辑器是"带样式源码"模式（加粗/斜体等内容带样式），故新增 `HTMLTag` 渲染器（`wysiwyg/html-renderers.ts`）——白名单开标签淡显、内部文字着样式（span 颜色内联 style，u/mark 用 `cm-pandown-underline`/`cm-pandown-mark` 类，样式在 app editor.css）；同名标签深度计数配对，未闭合降级为只淡显；`<br>` 不处理（需 widget 替换，后续再说）
 
 ## 测试
 

@@ -8,6 +8,7 @@ export {
   subscriptRenderer,
   linkRenderer,
 } from "./inline-renderers.ts";
+export { htmlRenderer } from "./html-renderers.ts";
 export {
   headingRenderer,
   heading2Renderer,

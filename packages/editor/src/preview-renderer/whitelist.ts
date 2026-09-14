@@ -37,3 +37,34 @@ export function isWhitelistedHtml(html: string): boolean {
     entry.patterns.some((pattern) => pattern.test(html)),
   );
 }
+
+/** 白名单内会给内部文字带来样式的开标签及其载荷（编辑器 wysiwyg 用）。 */
+export type InlineHtmlStyle =
+  | { kind: "span-color"; color: string }
+  | { kind: "u" }
+  | { kind: "mark" };
+
+/**
+ * 解析一个白名单内、能给内部文字着样式的**开标签**：
+ * span-color 返回色值（原文大小写保留），u/mark 返回种类；
+ * 闭标签、`<br>`、未命中白名单的标签返回 null。
+ */
+export function inlineHtmlStyle(html: string): InlineHtmlStyle | null {
+  const match = /^<span\s+style\s*=\s*(?:"([^"]*)"|'([^']*)')\s*>$/i.exec(html);
+  if (match) {
+    const content = (match[1] ?? match[2] ?? "").trim();
+    const color = /^color\s*:\s*([^]+?)\s*;*\s*$/i.exec(content)?.[1];
+    if (
+      color === undefined ||
+      color === "" ||
+      /["'<>;]/.test(color) ||
+      color.includes(":")
+    ) {
+      return null;
+    }
+    return { kind: "span-color", color };
+  }
+  if (/^<u>$/i.test(html)) return { kind: "u" };
+  if (/^<mark>$/i.test(html)) return { kind: "mark" };
+  return null;
+}
