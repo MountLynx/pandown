@@ -134,3 +134,20 @@ describe("pandownEditor HTML syntax", () => {
     view.destroy();
   });
 });
+
+describe("pandownEditor body font", () => {
+  // CodeMirror 基础主题在 .cm-scroller 上写死了 font-family: monospace，
+  // 直接规则胜过根元素继承——正文字体必须落在 .cm-scroller 上才能生效。
+  it("sets the body font variable on .cm-scroller", () => {
+    const view = createView("hello");
+    const styles = Array.from(document.querySelectorAll("style"))
+      .map((s) => s.textContent ?? "")
+      .join("\n");
+    const scrollerRule = styles
+      .split("}")
+      .find((r) => r.includes(".cm-scroller") && r.includes("var(--font-body"));
+    expect(scrollerRule).toBeDefined();
+    expect(scrollerRule).toContain("font-family");
+    view.destroy();
+  });
+});

@@ -48,13 +48,14 @@ export function composeFontFamily(s: BodyFontSettings): string
 
 ### 3. 样式接线
 
+> 实现修正（2026-09-14，修复"设置不生效"）：CodeMirror **基础主题**在 `.cm-scroller` 上写死 `font-family: monospace`，直接规则压过根元素继承——`&` 上的 font-family 从未生效；预览侧 `shadowRoot.innerHTML` 的 fragment 解析会**丢弃 `<body>` 标签**，`body` 规则在预览中匹配不到元素。故接线点为：
+
 | 位置 | 改动 |
 |---|---|
-| `packages/editor/src/theme.ts` | `fontFamily` 改为 `var(--font-body, <现有栈>)` 形式（现有栈 = `"Noto Sans SC Variable", "Noto Sans SC", sans-serif`） |
-| `packages/app/src/styles/preview.css`（正文栈处） | 同上形式，fallback 保留预览自己的现有栈（含 `Noto Sans CJK SC`） |
-| `packages/app/src/styles/preview-css.ts`（正文栈处） | 同上（与 preview.css 保持一致） |
+| `packages/editor/src/theme.ts` | 新增 `".cm-scroller"` 规则：`font-family: var(--font-body, "Noto Sans SC Variable", "Noto Sans SC", sans-serif)`（根元素 `&` 上不再设 font-family） |
+| `packages/app/src/styles/preview.css` / `preview-css.ts` | 保留 `body` 规则（pandoc 导出用）并**新增 `:host` 规则**（同一字体栈）——实时预览经宿主元素继承进 shadow 内容；导出场景 `:host` 不匹配任何元素，无副作用 |
 
-说明：CSS 自定义属性从 `:root` 继承进 ShadowRoot，预览直接生效；`preview-css.ts` 同时是导出给 pandoc `--css` 的字符串，导出的独立 HTML 中变量未定义 → 自动落到 fallback 默认栈，导出行为不变。等宽栈与应用骨架不动。
+说明：CSS 自定义属性从 `:root` 继承进 ShadowRoot；等宽栈与应用骨架不动。
 
 ### 4. 设置 UI（`SettingsPanel` 新增「字体」区）
 
@@ -77,4 +78,6 @@ export function composeFontFamily(s: BodyFontSettings): string
 | `font-settings.test.ts`（新） | 空→`""`；仅主字体→`"主", sans-serif`；双字体链；名称含空格自动引号包裹；内部引号转义；已引号名称保留；normalize 防御 |
 | `file-settings.test.ts`（补） | 新字段 normalize：缺省/非字符串归空、字符串保留（trim） |
 | `SettingsPanel.test.tsx`（补） | 字体区两框渲染默认值；输入触发 `onSaveFileSettings` 且字段正确 |
+| `editor.test.ts`（补） | 生成的主题样式含带 `var(--font-body` 的 `.cm-scroller` 规则 |
+| `preview-css.test.ts`（新） | `previewCss` 同时含 `:host` 与 `body` 的 `var(--font-body` 字体规则 |
 | 既有回归 | 全量 `pnpm test` + `pnpm typecheck` |

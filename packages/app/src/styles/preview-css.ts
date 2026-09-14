@@ -22,6 +22,14 @@ body {
   text-rendering: optimizeLegibility; font-kerning: normal;
 }
 
+/* 实时预览注入 ShadowRoot 时 <body> 标签被 fragment 解析丢弃，body 规则
+   匹配不到元素——字体经 :host（宿主元素）继承进 shadow 内容。导出场景
+   :host 不匹配任何元素，无副作用。 */
+:host {
+  font-family: var(--font-body, "Noto Sans SC Variable", "Noto Sans SC",
+               "Noto Sans CJK SC", "Segoe UI", sans-serif);
+}
+
 @media (max-width: 600px) {
   body { font-size: 0.9em; padding: 12px; }
   h1 { font-size: 1.8em; }

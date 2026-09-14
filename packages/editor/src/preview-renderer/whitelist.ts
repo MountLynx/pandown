@@ -15,13 +15,14 @@ export interface HtmlWhitelistEntry {
 }
 
 /**
- * `<span style="color: …">`：仅允许 color 一条声明（值含分号即拒绝），
- * 色值只做字符集限制（非空，排除引号、<、>、分号），不校验是否为合法
- * 颜色——非法值由浏览器忽略，行为与 pandoc/浏览器一致。
- * 引号样式、`=` 两侧与冒号后的空格均容忍；标签与属性大小写不敏感。
+ * `<span style="color: …">`：仅允许 color 一条声明（尾随的 `;` 与空白容忍，
+ * 但分号后出现任何额外声明即拒绝），色值只做字符集限制（非空，排除引号、
+ * <、>、分号），不校验是否为合法颜色——非法值由浏览器忽略，行为与
+ * pandoc/浏览器一致。引号样式、`=` 两侧与冒号后的空格均容忍；标签与
+ * 属性大小写不敏感。
  */
 const spanColorOpen =
-  /^<span\s+style\s*=\s*(?:"\s*color\s*:\s*[^"'<>;]+"|'\s*color\s*:\s*[^"'<>;]+')\s*>$/i;
+  /^<span\s+style\s*=\s*(?:"\s*color\s*:\s*[^"'<>;]+(?:;\s*)*"|'\s*color\s*:\s*[^"'<>;]+(?:;\s*)*')\s*>$/i;
 
 export const htmlWhitelist: HtmlWhitelistEntry[] = [
   { name: "br", patterns: [/^<br\s*\/?>$/i] },

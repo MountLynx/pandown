@@ -76,3 +76,21 @@ describe("isWhitelistedHtml", () => {
     expect(names).toContain("span-color");
   });
 });
+
+describe("isWhitelistedHtml: trailing semicolons", () => {
+  // 用户习惯写 style="color: blue;"——尾随分号应放行
+  it("accepts a single color declaration with trailing semicolon", () => {
+    expect(isWhitelistedHtml('<span style="color: blue;">')).toBe(true);
+    expect(isWhitelistedHtml("<span style='color:red;'>")).toBe(true);
+    expect(isWhitelistedHtml('<span style="color:#ff0000; ">')).toBe(true);
+  });
+
+  it("still rejects extra declarations after the semicolon", () => {
+    expect(
+      isWhitelistedHtml('<span style="color:red;font-size:40px">'),
+    ).toBe(false);
+    expect(
+      isWhitelistedHtml('<span style="color: red; font-weight: bold">'),
+    ).toBe(false);
+  });
+});

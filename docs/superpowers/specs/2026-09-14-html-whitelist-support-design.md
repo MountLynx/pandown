@@ -19,7 +19,7 @@
 | 支持形态 | **白名单**：只渲染白名单内的 HTML，白名单外的维持现状（显示为原始文字，不渲染也不吞掉） |
 | 白名单原则 | 常用但 **Markdown/pandoc 语法不原生支持**的效果；已有原生语法的（删除线、上下标、加粗等）不收 |
 | 首批白名单 | `<br>`（含 `<br/>`）、`<u>…</u>`、`<mark>…</mark>`、`<span style="color: …">…</span>` |
-| span 的 style | 仅允许 `color` 一条声明（值中出现分号即拒绝）；色值只做字符集限制（非空，排除引号、`<`、`>`、分号），**不校验是否为合法颜色**——非法值由浏览器忽略，行为与 pandoc/浏览器一致；名称、#hex、rgb()/rgba()/hsl() 均可写；标签与属性大小写不敏感（`/i` 正则） |
+| span 的 style | 仅允许 `color` 一条声明（**尾随 `;`/空白容忍**——用户习惯 `style="color: blue;"`；分号后再出现任何声明即拒绝，2026-09-14 修正）；色值只做字符集限制（非空，排除引号、`<`、`>`、分号），**不校验是否为合法颜色**——非法值由浏览器忽略，行为与 pandoc/浏览器一致；名称、#hex、rgb()/rgba()/hsl() 均可写；标签与属性大小写不敏感（`/i` 正则） |
 | 开闭配对 | 不做配对校验（逐 tag 校验，与 markdown-it/html_inline 语义一致）；未闭合 `<span>` 的样式影响限于所在段落（浏览器在块元素闭合处自动闭合） |
 | 未命中白名单 | 维持 `html: false` 的转义显示行为，可预期、可发现 |
 | 编辑器高亮 | 对所有 HTML 语法着色（源码视图常规做法，不代表全部支持渲染）；lang-markdown 默认嵌套 HTML 语言已开启（实现时确认无需新增依赖），只补 `highlight.ts` 高亮样式 |
@@ -43,7 +43,7 @@ export const htmlWhitelist: HtmlWhitelistEntry[] = [
 export function isWhitelistedHtml(text: string): boolean;
 ```
 
-`spanColorOpen` 匹配 `<span style="color: 值">`（双/单引号、`=` 两侧空格、冒号后空格均容忍；值字符集排除引号、`<`、`>`、分号，并要求非空）。
+`spanColorOpen` 匹配 `<span style="color: 值">`（双/单引号、`=` 两侧空格、冒号后空格均容忍；值字符集排除引号、`<`、`>`、分号，并要求非空；值尾可跟 `;`/空白）。
 
 ### 预览侧（`packages/editor/src/preview-renderer/render.ts`）
 

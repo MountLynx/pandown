@@ -10,12 +10,16 @@ const baseStyles = EditorView.theme(
     "&": {
       height: "100%",
       fontSize: "16px",
-      // --font-body 由 app 设置页合成（lib/font-settings.ts）；未设置时落内置栈
-      fontFamily:
-        'var(--font-body, "Noto Sans SC Variable", "Noto Sans SC", sans-serif)',
       lineHeight: "1.65",
       color: "#333333",
       backgroundColor: "#FFFFFF",
+    },
+    ".cm-scroller": {
+      // 正文字体必须写在 scroller 上：基础主题在 .cm-scroller 写死了
+      // font-family: monospace，直接规则会压掉根元素上的 font-family。
+      // --font-body 由 app 设置页合成（lib/font-settings.ts）；未设置时落内置栈
+      fontFamily:
+        'var(--font-body, "Noto Sans SC Variable", "Noto Sans SC", sans-serif)',
     },
     ".cm-content": {
       // 无最大宽度：内容随编辑栏宽度自适应，行号 gutter 与正文贴齐
