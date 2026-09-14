@@ -10,7 +10,9 @@ const baseStyles = EditorView.theme(
     "&": {
       height: "100%",
       fontSize: "16px",
-      fontFamily: '"Noto Sans SC Variable", "Noto Sans SC", sans-serif',
+      // --font-body 由 app 设置页合成（lib/font-settings.ts）；未设置时落内置栈
+      fontFamily:
+        'var(--font-body, "Noto Sans SC Variable", "Noto Sans SC", sans-serif)',
       lineHeight: "1.65",
       color: "#333333",
       backgroundColor: "#FFFFFF",

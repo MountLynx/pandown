@@ -6,6 +6,7 @@ import {
   AUTOSAVE_INTERVALS_SEC,
   type FileSettings,
 } from "../lib/file-settings.ts";
+import { composeFontFamily } from "../lib/font-settings.ts";
 
 interface SettingsPanelProps {
   onClose: () => void;
@@ -148,6 +149,67 @@ export function SettingsPanel({ onClose, citationSettings, onSaveCitationSetting
                   defaultChecked={false}
                   onChange={(e) => setAutoAlignEnabled(e.target.checked)}
                   style={{ accentColor: "var(--accent)" }}
+                />
+              }
+            />
+          </SettingsSection>
+
+          <SettingsSection title="字体">
+            <SettingsRow
+              label="主字体"
+              hint="正文（编辑器+预览）字体；留空使用内置默认"
+              control={
+                <input
+                  type="text"
+                  aria-label="主字体"
+                  placeholder="如：微软雅黑"
+                  value={fileSettings.bodyFontPrimary}
+                  onChange={(e) =>
+                    onSaveFileSettings({
+                      ...fileSettings,
+                      bodyFontPrimary: e.target.value,
+                    })
+                  }
+                  style={{
+                    width: 180,
+                    padding: "4px 8px",
+                    border: "1px solid var(--border-default)",
+                    borderRadius: 4,
+                    fontSize: 12,
+                    fontFamily: composeFontFamily({
+                      primary: fileSettings.bodyFontPrimary,
+                      fallback: fileSettings.bodyFontFallback,
+                    }),
+                  }}
+                />
+              }
+            />
+            <SettingsRow
+              label="回退字体"
+              hint="主字体不含的字形（如中文）会用回退字体渲染"
+              control={
+                <input
+                  type="text"
+                  aria-label="回退字体"
+                  placeholder="如：Segoe UI"
+                  value={fileSettings.bodyFontFallback}
+                  onChange={(e) =>
+                    onSaveFileSettings({
+                      ...fileSettings,
+                      bodyFontFallback: e.target.value,
+                    })
+                  }
+                  style={{
+                    width: 180,
+                    padding: "4px 8px",
+                    border: "1px solid var(--border-default)",
+                    borderRadius: 4,
+                    fontSize: 12,
+                    fontFamily: composeFontFamily({
+                      primary: fileSettings.bodyFontPrimary,
+                      fallback: fileSettings.bodyFontFallback,
+                    }),
+                  }}
                 />
               }
             />

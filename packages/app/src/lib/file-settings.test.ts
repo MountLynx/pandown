@@ -69,3 +69,18 @@ describe("normalizeFileSettings", () => {
     );
   });
 });
+
+describe("normalizeFileSettings body fonts", () => {
+  it("defaults body font fields to empty strings", () => {
+    expect(normalizeFileSettings({}).bodyFontPrimary).toBe("");
+    expect(normalizeFileSettings({}).bodyFontFallback).toBe("");
+    expect(defaultFileSettings.bodyFontPrimary).toBe("");
+    expect(defaultFileSettings.bodyFontFallback).toBe("");
+  });
+
+  it("keeps string values (trimmed) and rejects non-strings", () => {
+    expect(
+      normalizeFileSettings({ bodyFontPrimary: " Segoe UI ", bodyFontFallback: 42 }),
+    ).toMatchObject({ bodyFontPrimary: "Segoe UI", bodyFontFallback: "" });
+  });
+});

@@ -21,6 +21,8 @@ const fileSettings: FileSettings = {
   lineSpacing: 1.5,
   focusMode: false,
   selectionHighlight: true,
+  bodyFontPrimary: "",
+  bodyFontFallback: "",
 };
 
 function renderPanel(
@@ -61,6 +63,8 @@ describe("SettingsPanel file section", () => {
       lineSpacing: 1.5,
       focusMode: false,
       selectionHighlight: true,
+      bodyFontPrimary: "",
+      bodyFontFallback: "",
     });
   });
 });
@@ -140,5 +144,45 @@ describe("SettingsPanel editor section", () => {
       ...fileSettings,
       lineSpacing: 2.5,
     });
+  });
+});
+
+describe("SettingsPanel font section", () => {
+  afterEach(cleanup);
+
+  it("renders primary and fallback font inputs with stored values", () => {
+    renderPanel({
+      fileSettings: {
+        ...fileSettings,
+        bodyFontPrimary: "Segoe UI",
+        bodyFontFallback: "微软雅黑",
+      },
+    });
+    expect(screen.getByLabelText("主字体")).toHaveValue("Segoe UI");
+    expect(screen.getByLabelText("回退字体")).toHaveValue("微软雅黑");
+  });
+
+  it("typing a primary font reports updated settings", () => {
+    const { onSaveFileSettings } = renderPanel();
+    const input = screen.getByLabelText("主字体") as HTMLInputElement;
+    // React 受控输入：经原生 value setter 触发 onChange
+    const setter = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )!.set!;
+    setter.call(input, "Consolas");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(onSaveFileSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ bodyFontPrimary: "Consolas" }),
+    );
+  });
+
+  it("previews the composed font on the primary input itself", () => {
+    renderPanel({
+      fileSettings: { ...fileSettings, bodyFontPrimary: "Consolas" },
+    });
+    const input = screen.getByLabelText("主字体") as HTMLElement;
+    expect(input.style.fontFamily).toContain("Consolas");
+    expect(input.style.fontFamily).toContain("sans-serif");
   });
 });

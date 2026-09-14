@@ -13,8 +13,9 @@ html { color: #1a1a1a; background-color: #fdfdfd; }
 }
 
 body {
-  font-family: "Noto Sans SC Variable", "Noto Sans SC", "Noto Sans CJK SC",
-               "Segoe UI", sans-serif;
+  /* --font-body 由设置页合成；独立导出时变量不存在，落回内置栈 */
+  font-family: var(--font-body, "Noto Sans SC Variable", "Noto Sans SC",
+               "Noto Sans CJK SC", "Segoe UI", sans-serif);
   font-size: 16px; line-height: 1.65; color: #1a1a1a;
   max-width: 780px; margin: 0 auto; padding: 24px 50px;
   hyphens: auto; overflow-wrap: break-word;

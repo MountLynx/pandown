@@ -20,6 +20,10 @@ export type FileSettings = {
   focusMode: boolean;
   /** 选区联动强调：对侧高亮显示选中行（编辑区 ↔ 预览）。 */
   selectionHighlight: boolean;
+  /** 正文字体（编辑器+预览共用），空 = 内置默认栈。 */
+  bodyFontPrimary: string;
+  /** 正文回退字体（主字体缺字时使用），可空。 */
+  bodyFontFallback: string;
 };
 
 export const defaultFileSettings: FileSettings = {
@@ -29,6 +33,8 @@ export const defaultFileSettings: FileSettings = {
   lineSpacing: 1.5,
   focusMode: false,
   selectionHighlight: true,
+  bodyFontPrimary: "",
+  bodyFontFallback: "",
 };
 
 export function normalizeFileSettings(value: unknown): FileSettings {
@@ -68,6 +74,14 @@ export function normalizeFileSettings(value: unknown): FileSettings {
       typeof s.selectionHighlight === "boolean"
         ? s.selectionHighlight
         : defaultFileSettings.selectionHighlight,
+    bodyFontPrimary:
+      typeof s.bodyFontPrimary === "string"
+        ? s.bodyFontPrimary.trim()
+        : defaultFileSettings.bodyFontPrimary,
+    bodyFontFallback:
+      typeof s.bodyFontFallback === "string"
+        ? s.bodyFontFallback.trim()
+        : defaultFileSettings.bodyFontFallback,
   };
 }
 

@@ -8,8 +8,10 @@ html {
 }
 
 body {
-  font-family: "Noto Sans SC Variable", "Noto Sans SC", "Noto Sans CJK SC",
-               "Segoe UI", sans-serif;
+  /* --font-body 由设置页合成（lib/font-settings.ts）；未设置时落到内置栈，
+     导出的独立 HTML 中变量不存在，同样落回内置栈 */
+  font-family: var(--font-body, "Noto Sans SC Variable", "Noto Sans SC",
+               "Noto Sans CJK SC", "Segoe UI", sans-serif);
   font-size: 16px;
   line-height: 1.65;
   color: #1a1a1a;

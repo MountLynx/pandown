@@ -35,6 +35,7 @@ import {
   setStoredLastOpenedPath,
   type FileSettings,
 } from "./lib/file-settings.ts";
+import { applyBodyFont } from "./lib/font-settings.ts";
 import { matchShortcut } from "./lib/shortcuts.ts";
 import { parseLaunchAction } from "./lib/windows.ts";
 import type { CitationEntry } from "./lib/citation-types.ts";
@@ -348,6 +349,14 @@ export function App() {
       cancelled = true;
     };
   }, []);
+
+  // 正文字体设置：合成 font-family 链写入 --font-body，编辑器与预览即时生效。
+  useEffect(() => {
+    applyBodyFont({
+      primary: fileSettings.bodyFontPrimary,
+      fallback: fileSettings.bodyFontFallback,
+    });
+  }, [fileSettings.bodyFontPrimary, fileSettings.bodyFontFallback]);
 
   // Startup dispatch: ?action=open loads a path directly; the main window
   // restores the last opened file; anything else starts with a fresh doc.
