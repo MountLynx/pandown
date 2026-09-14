@@ -211,9 +211,12 @@ export function App() {
   }, []);
 
   // Dirty state is kept in a ref (reported by Editor via a stable callback) so
-  // the close guard reads the latest value at close-request time.
-  const handleDirtyChange = useCallback((dirty: boolean) => {
-    dirtyRef.current = dirty;
+  // the close guard reads the latest value at close-request time; the parallel
+  // state drives the title-bar asterisk (refs don't re-render).
+  const [dirty, setDirty] = useState(false);
+  const handleDirtyChange = useCallback((next: boolean) => {
+    dirtyRef.current = next;
+    setDirty(next);
   }, []);
 
   const finishClose = useCallback(async () => {
@@ -490,6 +493,7 @@ export function App() {
       <CustomTitleBar
         groups={menuGroups}
         filename={filename}
+        dirty={dirty}
         onOpenSettings={() => setShowSettings(true)}
       />
       <div className="pandown-body">

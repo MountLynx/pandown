@@ -18,6 +18,8 @@ interface MenuGroup {
 interface CustomTitleBarProps {
   groups: MenuGroup[];
   filename?: string;
+  /** 文档有未保存修改时文件名前缀 *。 */
+  dirty?: boolean;
   onOpenSettings?: () => void;
 }
 
@@ -29,7 +31,7 @@ function resolvePlatform(): "windows" | "macos" | "linux" {
   return "windows";
 }
 
-export function CustomTitleBar({ groups, filename, onOpenSettings }: CustomTitleBarProps) {
+export function CustomTitleBar({ groups, filename, dirty, onOpenSettings }: CustomTitleBarProps) {
   const [isMaximized, setIsMaximized] = useState(false);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -96,7 +98,7 @@ export function CustomTitleBar({ groups, filename, onOpenSettings }: CustomTitle
   if (platform === "macos") {
     return (
       <div className="pandown-titlebar" data-tauri-drag-region>
-        <span className="pandown-titlebar-filename">{filename || "Pandown"}</span>
+        <span className="pandown-titlebar-filename">{(dirty ? "*" : "") + (filename || "Pandown")}</span>
       </div>
     );
   }
@@ -146,7 +148,7 @@ export function CustomTitleBar({ groups, filename, onOpenSettings }: CustomTitle
 
       {/* Center: filename */}
       <div className="pandown-titlebar-center" data-tauri-drag-region>
-        <span className="pandown-titlebar-filename">{filename || "Pandown"}</span>
+        <span className="pandown-titlebar-filename">{(dirty ? "*" : "") + (filename || "Pandown")}</span>
       </div>
 
       {/* Right: window controls */}
