@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, type RefObject } from "react";
-import { isMappingFresh, type LineMappedElement } from "./preview-scroll-sync.ts";
+import { isMappingFresh, type LineMappedElement } from "./preview-line-map.ts";
 import {
   buildSelectionRanges,
   lineRangeToElements,

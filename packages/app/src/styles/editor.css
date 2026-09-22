@@ -44,6 +44,10 @@
      比专注模式更深——两者可同时开启且能区分。 */
   --selection-highlight: #d4e2f5;
 
+  /* 预览光标行标记色：实时预览中光标所在块左缘竖条（box-shadow inset），
+     走 accent 色便于主题化。 */
+  --cursor-marker: var(--accent);
+
   /* Git diff 标记色：编辑区行号 gutter（修改蓝 / 新增绿 / 删除位置红线） */
   --diff-added: #2da44e;
   --diff-modified: #1a6fb5;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EditorState } from "@codemirror/state";
-import type { LineMappedElement } from "./preview-scroll-sync.ts";
+import type { LineMappedElement } from "./preview-line-map.ts";
 import {
   buildSelectionRanges,
   docRangeToLineSegments,

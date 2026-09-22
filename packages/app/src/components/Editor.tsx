@@ -510,7 +510,7 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
     return () => clearInterval(timer);
   }, [autosaveEnabled, autosaveIntervalSec, markClean, showSavedHint]);
 
-  // 光标位置（专注模式预览跟随与状态栏共用）。用 Text#lineAt 而非对整个
+  // 光标位置（预览侧光标行标记与状态栏共用）。用 Text#lineAt 而非对整个
   // 文档 slice+split——长文档下每次按键/移动光标都是 O(log n) 而非 O(n)。
   const cursorLine = view
     ? view.state.doc.lineAt(activeState.anchor).number
@@ -538,7 +538,6 @@ export function Editor({ initialDoc = "", initialFilePath = null, autosaveEnable
           <div className="pandown-preview-pane">
             <PreviewPane
               state={view.state}
-              view={view}
               focusMode={focusMode}
               cursorLine={cursorLine}
               selectionHighlightEnabled={selectionHighlight}

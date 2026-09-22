@@ -1,6 +1,6 @@
 import type { Text as DocText } from "@codemirror/state";
 import { renderLineText, type CitationRenderer } from "@pandown/editor";
-import type { LineMappedElement } from "./preview-scroll-sync.ts";
+import type { LineMappedElement } from "./preview-line-map.ts";
 
 /**
  * 选区联动强调的映射纯函数：编辑区选区 ↔ 源行列范围 ↔ 预览文字 Range。

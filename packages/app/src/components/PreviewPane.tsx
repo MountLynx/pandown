@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import type { EditorState, Text } from "@codemirror/state";
-import type { EditorView } from "@codemirror/view";
 import { invoke } from "@tauri-apps/api/core";
 import { renderPreview, type CitationRenderer } from "@pandown/editor";
 import { previewCss } from "../styles/preview-css.ts";
 import {
   collectMappedElements,
-  useFocusModeSync,
-  usePreviewScrollSync,
+  useCursorMarkerSync,
   type LineMappedElement,
-} from "../lib/preview-scroll-sync.ts";
+} from "../lib/preview-line-map.ts";
 import {
   useSelectionHighlightSync,
 } from "../lib/selection-highlight-sync.ts";
@@ -19,9 +17,8 @@ export type PreviewMode = "live" | "pandoc";
 
 interface PreviewPaneProps {
   state: EditorState;
-  view: EditorView | null;
   focusMode: boolean;
-  /** 编辑区光标所在行（1 基），专注模式跟随用。 */
+  /** 编辑区光标所在行（1 基），预览侧光标行标记定位用。 */
   cursorLine: number;
   /** 选区联动强调开关（全局设置）。 */
   selectionHighlightEnabled: boolean;
@@ -34,7 +31,6 @@ interface PreviewPaneProps {
 
 export function PreviewPane({
   state,
-  view,
   focusMode,
   cursorLine,
   selectionHighlightEnabled,
@@ -49,12 +45,9 @@ export function PreviewPane({
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // 滚动同步：默认开启，仅实时预览可用；专注模式只负责高亮（useFocusModeSync），
-  // 不参与滚动——预览位置始终由同步滚动维护
-  const [syncEnabled, setSyncEnabled] = useState(true);
+  // 行映射：实时渲染后收集，光标行标记 / 专注模式 / 选区联动定位共用
   const mappedRef = useRef<LineMappedElement[]>([]);
-  const alignFromEditorRef = useRef<() => void>(() => {});
-  const alignToCursorRef = useRef<() => void>(() => {});
+  const applyCursorMarkerRef = useRef<() => void>(() => {});
   // 上次写入预览的内容键：实时防抖回调每次写入后更新；pandoc 渲染置空。
   // 实时 effect 用它跳过"纯光标移动"触发的重建（selection-only 时 doc Text
   // 实例共享），避免每次移动光标都整页重写。
@@ -63,12 +56,8 @@ export function PreviewPane({
     cr: CitationRenderer | null | undefined;
   } | null>(null);
   // 防抖定时器通过 ref 调用最新 writePreview，不把它放进 effect 依赖——
-  // 否则 focusMode 切换会重建 writePreview → 重跑 effect → 丢弃排队渲染。
+  // 否则模式切换会重建 writePreview → 重跑 effect → 丢弃排队渲染。
   const writePreviewRef = useRef<(html: string) => void>(() => {});
-
-  const focusActive = focusMode && mode === "live";
-  // 同步滚动的有效状态：专注模式只高亮不滚动，位置始终由同步负责
-  const syncActive = syncEnabled && mode === "live";
 
   /** Initialise shadow root once. 必须在依赖 shadowRoot 的 hooks 之前声明：
    * 同一提交内 effect 按声明顺序执行，writePreview 首次被调用前 root 必须已
@@ -79,21 +68,15 @@ export function PreviewPane({
     }
   }, []);
 
-  const { alignFromEditor } = usePreviewScrollSync({
-    view,
-    enabled: syncActive,
-    containerRef: hostRef,
-    mappedRef,
-  });
-  alignFromEditorRef.current = alignFromEditor;
-
-  // 专注模式：光标行 → 预览对应块高亮（段落级强调，不滚动）
-  const { alignToCursor } = useFocusModeSync({
-    enabled: focusActive,
+  // 光标行标记：实时预览默认标记光标所在行（专注模式下换成整块背景高亮），
+  // 只改样式、不滚动——预览滚动完全由用户掌控
+  const { apply: applyCursorMarker } = useCursorMarkerSync({
+    live: mode === "live",
+    focusMode,
     cursorLine,
     mappedRef,
   });
-  alignToCursorRef.current = alignToCursor;
+  applyCursorMarkerRef.current = applyCursorMarker;
 
   // 选区联动强调：编辑区选区 → 预览对应文字高亮（仅此方向）
   const selectionApplyRef = useRef<() => void>(() => {});
@@ -107,34 +90,30 @@ export function PreviewPane({
 
   /**
    * Write HTML into the shadow root — no iframe, no flash.
-   * innerHTML 会重置滚动位置并抹掉高亮：先同步恢复对齐（同一帧内，避免闪
-   * 一帧空状态），再在 rAF 二次校正（字体/图片加载后布局才稳定）。
-   * 专注模式按光标行对齐，否则按编辑区视口顶。
+   * innerHTML 会重置滚动位置并抹掉内联样式：先恢复滚动位置（同一帧内，避免
+   * 闪一帧空状态），再在 rAF 二次校正（字体/图片加载后布局才稳定），最后
+   * 重应用光标行标记与选区高亮（内联样式/CSS.highlights 需重挂）。
    */
   const writePreview = useCallback((html: string) => {
     const root = shadowRootRef.current;
     if (!root) return;
-    // innerHTML 重建会把宿主滚动位置重置到顶部：同步滚动 / 专注模式都没接管
-    // 时保持原位，避免"关了同步后每次编辑预览都跳回顶部"。接管路径的
-    // restore() 会在同一同步任务内覆盖此值——浏览器不会在两次赋值之间绘制，
-    // 不会闪烁。
+    // innerHTML 重建会把宿主滚动位置重置到顶部：保持原位，避免每次编辑
+    // 预览都跳回顶部（无同步滚动，位置完全由用户掌控）。
     const host = hostRef.current;
     const prevScrollTop = host ? host.scrollTop : 0;
     root.innerHTML = html;
     mappedRef.current = collectMappedElements(root);
     if (host) host.scrollTop = prevScrollTop;
     const restore = () => {
-      // 位置始终由同步滚动负责（pandoc 模式下它自行让位）；专注模式叠加
-      // 重新应用块高亮（innerHTML 重建抹掉了内联样式）
-      alignFromEditorRef.current?.();
-      if (focusActive) alignToCursorRef.current?.();
+      // 光标行标记（内部自行处理 live/专注模式）与选区联动高亮
+      applyCursorMarkerRef.current?.();
       if (selectionHighlightEnabled && mode === "live") {
         selectionApplyRef.current?.();
       }
     };
     restore();
     requestAnimationFrame(restore);
-  }, [focusMode, mode]);
+  }, [mode]);
   writePreviewRef.current = writePreview;
 
   // Live mode: debounced render via markdown-it。只有文档文本 / 模式 / 引用
@@ -225,34 +204,6 @@ export function PreviewPane({
       >
         <span>{loading ? "转换中…" : mode === "live" ? "实时预览" : "pandoc预览"}</span>
         <div style={{ display: "flex", gap: "4px", alignItems: "center" }}>
-          <button
-            onClick={() => {
-              setSyncEnabled((v) => !v);
-              // 打开同步时立即对齐到编辑区视口
-              if (!syncEnabled) requestAnimationFrame(() => alignFromEditorRef.current?.());
-            }}
-            disabled={mode === "pandoc"}
-            title={
-              mode === "pandoc"
-                ? "仅实时预览支持同步滚动"
-                : syncEnabled
-                  ? "关闭同步滚动"
-                  : "开启同步滚动"
-            }
-            style={{
-              border: `1px solid ${syncActive ? "var(--accent)" : "var(--border-default)"}`,
-              color: syncActive ? "var(--accent)" : "var(--text-secondary)",
-              background: "var(--bg-surface)",
-              borderRadius: "4px",
-              padding: "2px 6px",
-              cursor: mode === "pandoc" ? "default" : "pointer",
-              fontSize: "11px",
-              lineHeight: 1,
-              opacity: mode === "pandoc" ? 0.4 : 1,
-            }}
-          >
-            ⇅
-          </button>
           {mode === "pandoc" && (
             <button
               onClick={doPandocRender}

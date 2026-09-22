@@ -14,7 +14,7 @@ vi.mock("@pandown/editor", () => ({
   renderPreview: (...args: unknown[]) => mockRenderPreview(...args),
 }));
 
-/** 返回带行映射的预览 HTML，让滚动同步/专注对齐走完整路径。 */
+/** 返回带行映射的预览 HTML，让光标行标记/选区联动走完整路径。 */
 const MAPPED_HTML = `<div data-line="1" data-lines="3">mapped</div>`;
 
 function makeView(doc: string): EditorView {
@@ -31,7 +31,7 @@ describe("PreviewPane live re-render gating", () => {
   it("skips a rebuild when only the selection moves (no doc change)", async () => {
     const view = makeView("alpha\nbeta\ngamma");
     const { rerender } = render(
-      <PreviewPane state={view.state} view={view} focusMode={false} cursorLine={1} selectionHighlightEnabled={false} editorSelection={null} />,
+      <PreviewPane state={view.state} focusMode={false} cursorLine={1} selectionHighlightEnabled={false} editorSelection={null} />,
     );
     await waitFor(() => expect(mockRenderPreview).toHaveBeenCalledTimes(1));
 
@@ -40,7 +40,7 @@ describe("PreviewPane live re-render gating", () => {
     // 都 parse + innerHTML + 滚动恢复）。
     view.dispatch({ selection: { anchor: 2 } });
     rerender(
-      <PreviewPane state={view.state} view={view} focusMode={false} cursorLine={1} selectionHighlightEnabled={false} editorSelection={null} />,
+      <PreviewPane state={view.state} focusMode={false} cursorLine={1} selectionHighlightEnabled={false} editorSelection={null} />,
     );
     await new Promise((r) => setTimeout(r, 200));
     expect(mockRenderPreview).toHaveBeenCalledTimes(1);
@@ -49,13 +49,13 @@ describe("PreviewPane live re-render gating", () => {
   it("rebuilds when the document text changes", async () => {
     const view = makeView("alpha\nbeta\ngamma");
     const { rerender } = render(
-      <PreviewPane state={view.state} view={view} focusMode={false} cursorLine={1} selectionHighlightEnabled={false} editorSelection={null} />,
+      <PreviewPane state={view.state} focusMode={false} cursorLine={1} selectionHighlightEnabled={false} editorSelection={null} />,
     );
     await waitFor(() => expect(mockRenderPreview).toHaveBeenCalledTimes(1));
 
     view.dispatch({ changes: { from: 0, to: 5, insert: "ALPHA" } });
     rerender(
-      <PreviewPane state={view.state} view={view} focusMode={false} cursorLine={1} selectionHighlightEnabled={false} editorSelection={null} />,
+      <PreviewPane state={view.state} focusMode={false} cursorLine={1} selectionHighlightEnabled={false} editorSelection={null} />,
     );
     await waitFor(() => expect(mockRenderPreview).toHaveBeenCalledTimes(2));
   });
@@ -64,7 +64,7 @@ describe("PreviewPane live re-render gating", () => {
     mockInvoke.mockResolvedValue("<p>pandoc output</p>");
     const view = makeView("alpha\nbeta");
     const { rerender } = render(
-      <PreviewPane state={view.state} view={view} focusMode={false} cursorLine={1} selectionHighlightEnabled={false} editorSelection={null} />,
+      <PreviewPane state={view.state} focusMode={false} cursorLine={1} selectionHighlightEnabled={false} editorSelection={null} />,
     );
     await waitFor(() => expect(mockRenderPreview).toHaveBeenCalledTimes(1));
 
@@ -72,13 +72,13 @@ describe("PreviewPane live re-render gating", () => {
     screen.getByText("pandoc预览").click();
     await waitFor(() => expect(mockInvoke).toHaveBeenCalled());
     rerender(
-      <PreviewPane state={view.state} view={view} focusMode={false} cursorLine={1} selectionHighlightEnabled={false} editorSelection={null} />,
+      <PreviewPane state={view.state} focusMode={false} cursorLine={1} selectionHighlightEnabled={false} editorSelection={null} />,
     );
 
     // 切回实时：内容键未变，但预览里是 pandoc 输出——必须按当前文档重建
     screen.getByText("实时预览").click();
     rerender(
-      <PreviewPane state={view.state} view={view} focusMode={false} cursorLine={1} selectionHighlightEnabled={false} editorSelection={null} />,
+      <PreviewPane state={view.state} focusMode={false} cursorLine={1} selectionHighlightEnabled={false} editorSelection={null} />,
     );
     await waitFor(() => expect(mockRenderPreview).toHaveBeenCalledTimes(2));
   });
@@ -103,7 +103,6 @@ describe("PreviewPane selection highlight", () => {
     const { container } = render(
       <PreviewPane
         state={view.state}
-        view={view}
         focusMode={false}
         cursorLine={1}
         selectionHighlightEnabled={true}
@@ -128,7 +127,6 @@ describe("PreviewPane selection highlight", () => {
     const { container } = render(
       <PreviewPane
         state={view.state}
-        view={view}
         focusMode={false}
         cursorLine={1}
         selectionHighlightEnabled={false}
@@ -145,20 +143,85 @@ describe("PreviewPane selection highlight", () => {
 
 });
 
-describe("PreviewPane sync toggle", () => {
+describe("PreviewPane cursor line marker", () => {
   beforeEach(() => {
     mockInvoke.mockReset();
-    mockRenderPreview.mockReset().mockReturnValue(MAPPED_HTML);
+    mockRenderPreview.mockReset().mockReturnValue(
+      `<div data-line="1" data-lines="1">第一块</div>` +
+      `<div data-line="2" data-lines="1">第二块</div>`,
+    );
   });
   afterEach(cleanup);
 
-  it("keeps the sync toggle usable in focus mode (focus only highlights)", async () => {
-    const view = makeView("alpha\nbeta\ngamma");
-    render(
-      <PreviewPane state={view.state} view={view} focusMode={true} cursorLine={1} selectionHighlightEnabled={false} editorSelection={null} />,
-    );
-    // 专注模式只负责高亮强调，滚动位置完全由同步滚动负责：按钮保持可用
-    const button = await screen.findByTitle(/关闭同步滚动/);
-    expect(button).toBeEnabled();
+  const BAR = "inset 3px 0 0 0 var(--cursor-marker)";
+
+  /** 渲染后取 shadow root。 */
+  async function renderWith(cursorLine: number, focusMode = false) {
+    const view = makeView("第一块\n第二块");
+    const props = {
+      state: view.state,
+      focusMode,
+      cursorLine,
+      selectionHighlightEnabled: false,
+      editorSelection: null,
+    };
+    const rendered = render(<PreviewPane {...props} />);
+    await waitFor(() => expect(mockRenderPreview).toHaveBeenCalled());
+    const root = Array.from(rendered.container.querySelectorAll("div"))
+      .find((d) => d.shadowRoot)!.shadowRoot!;
+    return { rendered, props, root };
+  }
+
+  it("marks the block under the cursor by default and follows cursor moves", async () => {
+    const { rendered, props, root } = await renderWith(1);
+    await waitFor(() => {
+      expect(
+        root.querySelector<HTMLElement>('[data-line="1"]')!.style.boxShadow,
+      ).toBe(BAR);
+    });
+    expect(
+      root.querySelector<HTMLElement>('[data-line="2"]')!.style.boxShadow,
+    ).toBe("");
+
+    // 光标移到第 2 行：标记跟随（只改样式，不滚动）
+    rendered.rerender(<PreviewPane {...props} cursorLine={2} />);
+    await waitFor(() => {
+      expect(
+        root.querySelector<HTMLElement>('[data-line="2"]')!.style.boxShadow,
+      ).toBe(BAR);
+    });
+    expect(
+      root.querySelector<HTMLElement>('[data-line="1"]')!.style.boxShadow,
+    ).toBe("");
+  });
+
+  it("re-applies the marker after a preview rebuild", async () => {
+    const { rendered, props, root } = await renderWith(2);
+    await waitFor(() => {
+      expect(
+        root.querySelector<HTMLElement>('[data-line="2"]')!.style.boxShadow,
+      ).toBe(BAR);
+    });
+
+    // 文档变化触发 innerHTML 重建：内联样式被抹掉后必须重应用
+    rendered.rerender(<PreviewPane {...props} state={makeView("第一块\n第二块!").state} />);
+    await waitFor(() => expect(mockRenderPreview).toHaveBeenCalledTimes(2));
+    await waitFor(() => {
+      expect(
+        root.querySelector<HTMLElement>('[data-line="2"]')!.style.boxShadow,
+      ).toBe(BAR);
+    });
+  });
+
+  it("shows the focus-mode background instead of the bar in focus mode", async () => {
+    const { root } = await renderWith(1, true);
+    await waitFor(() => {
+      expect(
+        root.querySelector<HTMLElement>('[data-line="1"]')!.style.backgroundColor,
+      ).toBe("var(--focus-highlight)");
+    });
+    expect(
+      root.querySelector<HTMLElement>('[data-line="1"]')!.style.boxShadow,
+    ).toBe("");
   });
 });

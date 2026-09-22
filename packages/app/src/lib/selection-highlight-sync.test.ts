@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { useSelectionHighlightSync } from "./selection-highlight-sync.ts";
 import type { SourceSelectionSegment } from "./selection-map.ts";
-import { collectMappedElements } from "./preview-scroll-sync.ts";
+import { collectMappedElements } from "./preview-line-map.ts";
 
 const HIGHLIGHT = "var(--selection-highlight)";
 
